@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "users": {
+      "title": "UserProfile",
+      "description": "User profile, balance, streak, and preferences",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "username": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "coins": { "type": "number" },
+        "lifetimeCoins": { "type": "number" },
+        "xp": { "type": "number" },
+        "level": { "type": "number" },
+        "dailyStreak": { "type": "number" },
+        "lastClaimDate": { "type": "string" },
+        "activeBadge": { "type": "string" },
+        "activeTheme": { "type": "string" },
+        "unlockedItems": { "type": "array" },
+        "emailsCreatedCount": { "type": "number" },
+        "messagesReceivedCount": { "type": "number" },
+        "otpsReceivedCount": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "isLeaderboardPublic": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "email", "username", "coins", "xp", "level"]
+    },
+    "mailboxes": {
+      "title": "MailboxRecord",
+      "description": "User created temporary email mailbox history",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "address": { "type": "string" },
+        "domain": { "type": "string" },
+        "username": { "type": "string" },
+        "token": { "type": "string" },
+        "messagesCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "expired", "deleted"] },
+        "createdAt": { "type": "string" },
+        "expiresAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "address", "createdAt"]
+    },
+    "transactions": {
+      "title": "TransactionRecord",
+      "description": "Economy ledger recording coin transactions",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["EARN", "SPEND", "BONUS", "DAILY_REWARD", "ADMIN_ADJUSTMENT"] },
+        "reason": { "type": "string" },
+        "balanceBefore": { "type": "number" },
+        "balanceAfter": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "amount", "type", "reason", "createdAt"]
+    },
+    "notifications": {
+      "title": "NotificationItem",
+      "description": "User notifications for emails, rewards, and system alerts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["email", "otp", "reward", "achievement", "system", "shop"] },
+        "read": { "type": "boolean" },
+        "link": { "type": "string" },
+        "data": { "type": "object" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "achievements": {
+      "title": "AchievementUnlock",
+      "description": "User unlocked achievement record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "achievementId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "icon": { "type": "string" },
+        "rewardCoins": { "type": "number" },
+        "rewardXp": { "type": "number" },
+        "unlockedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "achievementId", "unlockedAt"]
+    },
+    "admin_logs": {
+      "title": "AdminAuditLog",
+      "description": "Admin operation audit log",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "adminId": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "adminId", "action", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "User profile, balance, and preferences"
+    },
+    "/mailboxes/{mailboxId}": {
+      "schema": "mailboxes",
+      "description": "User created temporary email mailbox history"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "transactions",
+      "description": "Ledger of coin transactions"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "notifications",
+      "description": "User notifications"
+    },
+    "/achievements/{unlockId}": {
+      "schema": "achievements",
+      "description": "Unlocked achievements"
+    },
+    "/admin_logs/{logId}": {
+      "schema": "admin_logs",
+      "description": "Admin audit log records"
+    }
+  }
+}

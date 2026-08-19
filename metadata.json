@@ -1,0 +1,6 @@
+{
+  "name": "Samaksh TempMail",
+  "description": "Production-quality disposable email platform featuring instant mailbox generation, automated OTP extraction, user authentication, Samaksh Coins economy, daily streak rewards, achievements, leaderboards, and admin console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
