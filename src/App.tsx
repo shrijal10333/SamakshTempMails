@@ -167,7 +167,9 @@ function MainApp() {
     setIsLoadingDomains(true);
     try {
       const doms = await api.getDomains();
-      setDomains(doms);
+      if (Array.isArray(doms) && doms.length > 0) {
+        setDomains(doms);
+      }
     } catch (err) {
       console.error('Failed to fetch provider domains:', err);
     } finally {

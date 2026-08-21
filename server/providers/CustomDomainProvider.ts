@@ -21,7 +21,7 @@ export class CustomDomainProvider implements IEmailProvider {
   }
 
   public async getDomains(): Promise<string[]> {
-    const domainList: string[] = [];
+    const domainList: string[] = [this.customDomain];
 
     // 1. Fetch real live domains with active MX records from Mail.tm / Mail.gw nodes
     try {
@@ -36,9 +36,26 @@ export class CustomDomainProvider implements IEmailProvider {
       console.warn('[DomainProvider] Could not load dynamic external node domains:', err);
     }
 
-    // 2. Include custom domain
-    if (!domainList.includes(this.customDomain)) {
-      domainList.unshift(this.customDomain);
+    const fallbackList = [
+      'westcast-systems.com',
+      'emalupe.com',
+      'tempmail-samaksh.com',
+      'samaksh-inbox.net',
+      'samakshemail.org',
+      'quickotp-box.com',
+      'privatemail-fast.xyz',
+      'anonmail-cloud.site',
+      'inbox-drop.live',
+      'dev-mailshield.tech',
+      'ghostmail-pass.app',
+      'turbo-mailbox.email',
+      'smartinbox-pro.space',
+    ];
+
+    for (const fb of fallbackList) {
+      if (!domainList.includes(fb)) {
+        domainList.push(fb);
+      }
     }
 
     return domainList;

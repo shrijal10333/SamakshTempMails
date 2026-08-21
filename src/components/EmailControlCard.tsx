@@ -228,12 +228,14 @@ export const EmailControlCard: React.FC<EmailControlCardProps> = ({
                     onChange={(e) => setSelectedDomain(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-400 appearance-none"
                   >
-                    <option value="">@samakshtempmail.cyou (Primary Custom Domain)</option>
-                    {domains.map((dom) => (
-                      <option key={dom} value={dom}>
-                        @{dom}
-                      </option>
-                    ))}
+                    <option value="samakshtempmail.cyou">@samakshtempmail.cyou (Primary Custom Domain)</option>
+                    {domains
+                      .filter((d) => d.toLowerCase() !== 'samakshtempmail.cyou')
+                      .map((dom) => (
+                        <option key={dom} value={dom}>
+                          @{dom}
+                        </option>
+                      ))}
                   </select>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>

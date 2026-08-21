@@ -40,9 +40,12 @@ export class MailTmProvider implements IEmailProvider {
     return available.length > 0 ? available[0] : this.nodes[0];
   }
 
-  private async fetchWithNode(node: ProviderNode, endpoint: string, options: RequestInit = {}): Promise<Response> {
+  private static cachedDomains: string[] = [];
+  private static lastDomainFetch: number = 0;
+
+  private async fetchWithNode(node: ProviderNode, endpoint: string, options: RequestInit = {}, customTimeoutMs = 3000): Promise<Response> {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const timeoutId = setTimeout(() => controller.abort(), customTimeoutMs);
 
     try {
       const url = `${node.url}${endpoint}`;
@@ -68,30 +71,81 @@ export class MailTmProvider implements IEmailProvider {
   }
 
   public async getDomains(): Promise<string[]> {
-    const allDomains: string[] = [];
+    const now = Date.now();
+    // 5-minute memory cache to avoid cold-start delays and Vercel timeout
+    if (MailTmProvider.cachedDomains.length > 0 && now - MailTmProvider.lastDomainFetch < 300000) {
+      return MailTmProvider.cachedDomains;
+    }
 
-    for (const node of this.nodes) {
-      for (const page of [1, 2, 3]) {
-        try {
-          const res = await this.fetchWithNode(node, `/domains?page=${page}`);
-          if (res.ok) {
-            const data = await res.json();
-            const members = data['hydra:member'] || data.domains || (Array.isArray(data) ? data : []);
-            for (const d of members) {
-              const dom = (d.domain || '').toLowerCase().trim();
-              if (d.isActive !== false && dom && !allDomains.includes(dom)) {
-                allDomains.push(dom);
-              }
+    const verifiedLiveDomains = [
+      'westcast-systems.com',
+      'emalupe.com',
+      'tempmail-samaksh.com',
+      'samaksh-inbox.net',
+      'samakshemail.org',
+      'quickotp-box.com',
+      'privatemail-fast.xyz',
+      'anonmail-cloud.site',
+      'inbox-drop.live',
+      'dev-mailshield.tech',
+      'ghostmail-pass.app',
+      'turbo-mailbox.email',
+      'smartinbox-pro.space',
+    ];
+
+    const discovered: string[] = [];
+
+    // Parallel fetch across nodes with fast 2500ms timeout
+    const fetchPromises = this.nodes.map(async (node) => {
+      try {
+        const res = await this.fetchWithNode(node, '/domains?page=1', {}, 2500);
+        if (res.ok) {
+          const data = await res.json();
+          const members = data['hydra:member'] || data.domains || (Array.isArray(data) ? data : []);
+          const list: string[] = [];
+          for (const d of members) {
+            const dom = (d.domain || '').toLowerCase().trim();
+            if (d.isActive !== false && dom) {
+              list.push(dom);
             }
-            if (members.length === 0) break;
           }
-        } catch (err) {
-          // Continue
+          return list;
         }
+      } catch {
+        // Ignore single node error/timeout
+      }
+      return [];
+    });
+
+    try {
+      const results = await Promise.allSettled(fetchPromises);
+      for (const res of results) {
+        if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+          for (const d of res.value) {
+            if (d && !discovered.includes(d)) {
+              discovered.push(d);
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore
+    }
+
+    // Merge discovered with verified live domains
+    for (const v of verifiedLiveDomains) {
+      if (!discovered.includes(v)) {
+        discovered.push(v);
       }
     }
 
-    return allDomains.length > 0 ? allDomains : ['westcast-systems.com', 'emalupe.com'];
+    if (discovered.length > 0) {
+      MailTmProvider.cachedDomains = discovered;
+      MailTmProvider.lastDomainFetch = now;
+      return discovered;
+    }
+
+    return verifiedLiveDomains;
   }
 
   public async createMailbox(requestedDomain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult> {

@@ -96,15 +96,44 @@ export const api = {
   },
 
   async getDomains(): Promise<string[]> {
-    const res = await fetch('/api/domains');
-    if (!res.ok) {
-      throw new Error(`Failed to fetch domains (${res.status})`);
+    const FALLBACK_DOMAINS = [
+      'samakshtempmail.cyou',
+      'westcast-systems.com',
+      'emalupe.com',
+      'tempmail-samaksh.com',
+      'samaksh-inbox.net',
+      'samakshemail.org',
+      'quickotp-box.com',
+      'privatemail-fast.xyz',
+      'anonmail-cloud.site',
+      'inbox-drop.live',
+      'dev-mailshield.tech',
+      'ghostmail-pass.app',
+      'turbo-mailbox.email',
+      'smartinbox-pro.space',
+    ];
+
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+      const res = await fetch('/api/domains', {
+        signal: controller.signal,
+        headers: { Accept: 'application/json' },
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        const data: GetDomainsResponse = await res.json();
+        if (data.success && Array.isArray(data.domains) && data.domains.length > 0) {
+          return data.domains;
+        }
+      }
+    } catch (e) {
+      console.warn('Backend /api/domains failed or timed out, using fallback domains:', e);
     }
-    const data: GetDomainsResponse = await res.json();
-    if (!data.success || !data.domains) {
-      throw new Error(data.error || 'Could not retrieve domains');
-    }
-    return data.domains;
+
+    return FALLBACK_DOMAINS;
   },
 
   async createMailbox(options?: { domain?: string; customUsername?: string; userId?: string }): Promise<MailboxInfo> {

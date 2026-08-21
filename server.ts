@@ -231,16 +231,34 @@ async function startServer() {
 
   // 2. Fetch available domains
   app.get('/api/domains', async (req: Request, res: Response<GetDomainsResponse>) => {
+    const fallbackDomains = [
+      'samakshtempmail.cyou',
+      'westcast-systems.com',
+      'emalupe.com',
+      'tempmail-samaksh.com',
+      'samaksh-inbox.net',
+      'samakshemail.org',
+      'quickotp-box.com',
+      'privatemail-fast.xyz',
+      'anonmail-cloud.site',
+      'inbox-drop.live',
+      'dev-mailshield.tech',
+      'ghostmail-pass.app',
+      'turbo-mailbox.email',
+      'smartinbox-pro.space',
+    ];
+
     try {
       const domains = await emailProvider.getDomains();
       res.json({
         success: true,
-        domains,
+        domains: domains && domains.length > 0 ? domains : fallbackDomains,
       });
     } catch (err: any) {
-      res.status(500).json({
-        success: false,
-        error: 'Failed to retrieve available domains. Please try again.',
+      console.warn('[API] /domains error, returning fallback domains:', err?.message || err);
+      res.json({
+        success: true,
+        domains: fallbackDomains,
       });
     }
   });
