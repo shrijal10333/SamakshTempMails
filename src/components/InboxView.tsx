@@ -4,9 +4,11 @@ import {
   Clock,
   Copy,
   Download,
+  ExternalLink,
   Filter,
   Inbox,
   KeyRound,
+  Link2,
   Mail,
   Paperclip,
   RefreshCw,
@@ -88,9 +90,9 @@ export const InboxView: React.FC<InboxViewProps> = ({
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
       {/* Top Banner with Mailbox & Auto-refresh status */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/80 border border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 border border-cyan-500/30">
             <Inbox className="w-5 h-5" />
           </div>
           <div className="min-w-0">
@@ -98,20 +100,21 @@ export const InboxView: React.FC<InboxViewProps> = ({
               <h2 className="text-base font-bold text-white">Live Real-Time Inbox</h2>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Auto-refresh in {countdownSeconds}s</span>
+                <span>Auto-sync in {countdownSeconds}s</span>
               </span>
             </div>
-            <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-              <span>Current Target:</span>
-              <span className="font-mono text-cyan-300 font-semibold truncate">
+            <div className="text-xs text-slate-400 flex items-center gap-2 mt-0.5 flex-wrap">
+              <span>Active Address:</span>
+              <span className="font-mono text-cyan-300 font-bold truncate">
                 {mailbox?.address || 'No active mailbox'}
               </span>
               {mailbox && (
                 <button
                   onClick={handleCopyEmail}
-                  className="text-[11px] text-slate-400 hover:text-white flex items-center gap-1"
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1 border border-slate-700 transition-colors"
                 >
                   {copiedEmail ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
+                  <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
                 </button>
               )}
             </div>
@@ -138,7 +141,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onClick={() => setFilterMode('all')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
               filterMode === 'all'
-                ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                ? 'bg-cyan-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -148,7 +151,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onClick={() => setFilterMode('unread')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
               filterMode === 'unread'
-                ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                ? 'bg-cyan-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -163,7 +166,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onClick={() => setFilterMode('otp')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
               filterMode === 'otp'
-                ? 'bg-purple-500 text-white shadow-sm'
+                ? 'bg-gradient-to-r from-purple-500 to-indigo-600 text-white shadow-sm font-bold'
                 : 'text-purple-400 hover:text-purple-300'
             }`}
           >
@@ -174,7 +177,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
             onClick={() => setFilterMode('attachments')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 flex items-center gap-1.5 ${
               filterMode === 'attachments'
-                ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                ? 'bg-cyan-500 text-slate-950 shadow-sm font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -197,7 +200,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
       </div>
 
       {/* Messages List Container */}
-      <div className="rounded-2xl bg-slate-900/80 border border-slate-800/80 overflow-hidden">
+      <div className="rounded-2xl bg-slate-900/80 border border-slate-800/80 overflow-hidden shadow-xl">
         {filteredMessages.length === 0 ? (
           <div className="p-12 text-center flex flex-col items-center justify-center">
             <div className="w-12 h-12 rounded-2xl bg-slate-800/50 text-slate-500 flex items-center justify-center mb-3">
@@ -214,7 +217,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
 
             {!searchQuery && mailbox && (
               <div className="mt-4 p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
-                <span>Send test email to:</span>
+                <span>Send verification email to:</span>
                 <span className="font-mono font-bold text-cyan-300">{mailbox.address}</span>
                 <button
                   onClick={handleCopyEmail}
@@ -232,15 +235,15 @@ export const InboxView: React.FC<InboxViewProps> = ({
               <div
                 key={msg.id}
                 onClick={() => onSelectMessage(msg)}
-                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-colors ${
+                className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer transition-all ${
                   !msg.seen
-                    ? 'bg-slate-950/60 hover:bg-slate-950/90 border-l-4 border-l-cyan-400'
+                    ? 'bg-slate-950/80 hover:bg-slate-950 border-l-4 border-l-cyan-400'
                     : 'hover:bg-slate-800/30'
                 }`}
               >
                 {/* Left: Sender & Content Preview */}
                 <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-800 to-slate-700 border border-slate-700 flex items-center justify-center font-bold text-xs text-cyan-400 shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-700 border border-slate-700 flex items-center justify-center font-bold text-xs text-cyan-400 shrink-0 shadow-sm">
                     {msg.from.name ? msg.from.name.charAt(0).toUpperCase() : msg.from.address.charAt(0).toUpperCase()}
                   </div>
 
@@ -269,7 +272,7 @@ export const InboxView: React.FC<InboxViewProps> = ({
                     </div>
 
                     <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
-                      {msg.intro || 'Click to view full message content...'}
+                      {msg.intro || 'Click to view full message content and extracted links...'}
                     </p>
                   </div>
                 </div>
@@ -279,10 +282,10 @@ export const InboxView: React.FC<InboxViewProps> = ({
                   {msg.detectedOtp && (
                     <button
                       onClick={(e) => onCopyOtp(msg.detectedOtp!.code, e)}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600/30 to-blue-600/30 border border-purple-500/50 text-purple-200 hover:border-purple-400 font-mono font-bold text-xs flex items-center gap-1.5 transition-all shadow-md"
-                      title="Click to copy verification code"
+                      className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 via-purple-500/20 to-indigo-500/20 border border-cyan-400/50 text-cyan-200 hover:border-cyan-300 font-mono font-black text-xs sm:text-sm flex items-center gap-1.5 transition-all shadow-lg shadow-cyan-500/10 active:scale-95"
+                      title="Click to copy OTP"
                     >
-                      <Zap className="w-3.5 h-3.5 text-purple-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
                       <span>{copiedOtp === msg.detectedOtp.code ? 'Copied ✓' : `OTP: ${msg.detectedOtp.code}`}</span>
                     </button>
                   )}

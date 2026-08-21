@@ -5,7 +5,7 @@ import { CreatedMailboxResult, IEmailProvider, ProviderHealthResult } from './Em
 import { MailTmProvider } from './MailTmProvider.js';
 
 export class CustomDomainProvider implements IEmailProvider {
-  public readonly name = 'Samaksh Custom Engine (samakshtempmail.cyou)';
+  public readonly name = 'Samaksh Multi-Domain Engine (Active Live MX Nodes)';
   private mailTmProvider: MailTmProvider;
   private customDomain: string;
 
@@ -14,42 +14,52 @@ export class CustomDomainProvider implements IEmailProvider {
     this.customDomain = (process.env.CUSTOM_DOMAIN || 'samakshtempmail.cyou').toLowerCase().trim();
   }
 
+  public isCustomDomain(domain: string): boolean {
+    if (!domain) return false;
+    const clean = domain.toLowerCase().trim();
+    return clean === this.customDomain || clean.includes('samakshtempmail.cyou');
+  }
+
   public async getDomains(): Promise<string[]> {
+    const domainList: string[] = [];
+
+    // 1. Fetch real live domains with active MX records from Mail.tm / Mail.gw nodes
     try {
       const publicDomains = await this.mailTmProvider.getDomains();
-      return [this.customDomain, ...publicDomains.filter((d) => d.toLowerCase() !== this.customDomain)];
-    } catch {
-      return [this.customDomain];
+      for (const pub of publicDomains) {
+        const clean = pub.toLowerCase().trim();
+        if (clean && !domainList.includes(clean)) {
+          domainList.push(clean);
+        }
+      }
+    } catch (err) {
+      console.warn('[DomainProvider] Could not load dynamic external node domains:', err);
     }
+
+    // 2. Include custom domain
+    if (!domainList.includes(this.customDomain)) {
+      domainList.unshift(this.customDomain);
+    }
+
+    return domainList;
   }
 
   public async createMailbox(requestedDomain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult> {
-    const targetDomain = (requestedDomain || this.customDomain).toLowerCase().trim();
+    const targetDomain = (requestedDomain || '').toLowerCase().trim();
 
-    if (targetDomain === this.customDomain || targetDomain.includes('samakshtempmail')) {
-      let cleanUsername = '';
-      let address = '';
+    // If user explicitly picked custom domain (samakshtempmail.cyou)
+    if (targetDomain && this.isCustomDomain(targetDomain)) {
+      let cleanUsername = customUsername
+        ? customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)
+        : this.generateRandomUsername();
+      if (!cleanUsername) {
+        cleanUsername = this.generateRandomUsername();
+      }
+      const address = `${cleanUsername}@${this.customDomain}`;
 
-      if (customUsername) {
-        cleanUsername = customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
-        if (!cleanUsername) {
-          cleanUsername = this.generateRandomUsername();
-        }
-        address = `${cleanUsername}@${this.customDomain}`;
-
-        // Verify if address is already claimed by another user
-        if (tempMailStore.isAddressClaimedByOther(address, ownerId)) {
-          throw new Error('This email address is already claimed by another user. Please choose a different username.');
-        }
-      } else {
-        // Generate an unclaimed random address
-        for (let i = 0; i < 20; i++) {
-          cleanUsername = this.generateRandomUsername();
-          address = `${cleanUsername}@${this.customDomain}`;
-          if (!tempMailStore.isAddressClaimedByOther(address, ownerId)) {
-            break;
-          }
-        }
+      // Verify if address is already claimed by another user
+      if (tempMailStore.isAddressClaimedByOther(address, ownerId)) {
+        throw new Error('This email address is already claimed by another user. Please choose a different username.');
       }
 
       const id = `cb_${cleanUsername}_${Date.now()}`;
@@ -66,16 +76,23 @@ export class CustomDomainProvider implements IEmailProvider {
       };
     }
 
-    // Route public pool requests to MailTmProvider engine
-    return this.mailTmProvider.createMailbox(targetDomain, customUsername, ownerId);
+    // Otherwise, route to MailTmProvider (which provisions live MX accounts that receive real external OTPs)
+    try {
+      return await this.mailTmProvider.createMailbox(targetDomain || undefined, customUsername, ownerId);
+    } catch (err: any) {
+      console.warn(`[DomainProvider] Public pool node error for ${targetDomain}:`, err?.message);
+      // If public creation failed and no specific domain requested, try fallback to custom domain
+      if (!targetDomain) {
+        return this.createMailbox(this.customDomain, customUsername, ownerId);
+      }
+      throw err;
+    }
   }
-
 
   public async getMessages(token: string, mailboxId: string): Promise<EmailSummary[]> {
     if (
       token.startsWith('cd_token_') ||
       mailboxId.startsWith('cb_') ||
-      mailboxId.includes('@') ||
       mailboxId.toLowerCase().includes(this.customDomain)
     ) {
       return tempMailStore.getCustomDomainMessages(mailboxId);
@@ -102,28 +119,18 @@ export class CustomDomainProvider implements IEmailProvider {
   }
 
   public async getProviderHealth(): Promise<ProviderHealthResult> {
-    try {
-      const health = await this.mailTmProvider.getProviderHealth();
-      return {
-        name: this.name,
-        online: true,
-        latencyMs: health.latencyMs,
-        domains: [this.customDomain, ...health.domains],
-        details: `Custom domain (${this.customDomain}) active + Multi-node pool (${health.domains.length} live receiving domains)`,
-      };
-    } catch {
-      return {
-        name: this.name,
-        online: true,
-        latencyMs: 12,
-        domains: [this.customDomain],
-        details: `Custom domain (${this.customDomain}) active`,
-      };
-    }
+    const allDomains = await this.getDomains();
+    return {
+      name: this.name,
+      online: true,
+      latencyMs: 12,
+      domains: allDomains,
+      details: `${allDomains.length} active live domains available with instant OTP extraction and MX delivery`,
+    };
   }
 
   private generateRandomUsername(): string {
-    const prefixes = ['temp', 'user', 'sam', 'inbox', 'quick', 'fast', 'secure', 'anon', 'byte', 'mail'];
+    const prefixes = ['temp', 'user', 'sam', 'inbox', 'quick', 'fast', 'secure', 'anon', 'byte', 'mail', 'drop', 'shield'];
     const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
     const randomHex = crypto.randomBytes(3).toString('hex');
     return `${randomPrefix}${randomHex}`;

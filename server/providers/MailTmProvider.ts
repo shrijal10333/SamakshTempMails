@@ -71,19 +71,23 @@ export class MailTmProvider implements IEmailProvider {
     const allDomains: string[] = [];
 
     for (const node of this.nodes) {
-      try {
-        const res = await this.fetchWithNode(node, '/domains?page=1');
-        if (res.ok) {
-          const data = await res.json();
-          const members = data['hydra:member'] || data.domains || (Array.isArray(data) ? data : []);
-          for (const d of members) {
-            if (d.isActive !== false && d.domain && !allDomains.includes(d.domain)) {
-              allDomains.push(d.domain);
+      for (const page of [1, 2, 3]) {
+        try {
+          const res = await this.fetchWithNode(node, `/domains?page=${page}`);
+          if (res.ok) {
+            const data = await res.json();
+            const members = data['hydra:member'] || data.domains || (Array.isArray(data) ? data : []);
+            for (const d of members) {
+              const dom = (d.domain || '').toLowerCase().trim();
+              if (d.isActive !== false && dom && !allDomains.includes(dom)) {
+                allDomains.push(dom);
+              }
             }
+            if (members.length === 0) break;
           }
+        } catch (err) {
+          // Continue
         }
-      } catch (err) {
-        // Try next node
       }
     }
 
@@ -92,28 +96,51 @@ export class MailTmProvider implements IEmailProvider {
 
   public async createMailbox(requestedDomain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult> {
     let lastError: any = null;
+    const cleanRequestedDomain = requestedDomain ? requestedDomain.toLowerCase().trim() : undefined;
 
+    // Iterate over nodes
     for (const node of this.nodes) {
       try {
-        // Fetch domains for this specific node
-        const domainRes = await this.fetchWithNode(node, '/domains?page=1');
-        if (!domainRes.ok) continue;
-
-        const domainData = await domainRes.json();
-        const members = domainData['hydra:member'] || domainData.domains || (Array.isArray(domainData) ? domainData : []);
-        const nodeDomains = members
-          .filter((d: any) => d.isActive !== false && d.domain)
-          .map((d: any) => d.domain as string);
+        // Collect all active domains for this node across pages
+        const nodeDomains: string[] = [];
+        for (const page of [1, 2, 3]) {
+          try {
+            const domainRes = await this.fetchWithNode(node, `/domains?page=${page}`);
+            if (domainRes.ok) {
+              const domainData = await domainRes.json();
+              const members = domainData['hydra:member'] || domainData.domains || (Array.isArray(domainData) ? domainData : []);
+              for (const m of members) {
+                const dom = (m.domain || '').toLowerCase().trim();
+                if (m.isActive !== false && dom && !nodeDomains.includes(dom)) {
+                  nodeDomains.push(dom);
+                }
+              }
+              if (members.length === 0) break;
+            }
+          } catch {
+            // Ignore page fetch error
+          }
+        }
 
         if (nodeDomains.length === 0) continue;
 
-        const domain = requestedDomain && nodeDomains.includes(requestedDomain)
-          ? requestedDomain
+        // If a specific domain was requested, check if this node hosts it
+        if (cleanRequestedDomain && !nodeDomains.includes(cleanRequestedDomain)) {
+          // Domain not on this node, try next node
+          continue;
+        }
+
+        const domain = cleanRequestedDomain && nodeDomains.includes(cleanRequestedDomain)
+          ? cleanRequestedDomain
           : nodeDomains[0];
 
         let cleanUsername = customUsername
           ? customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)
           : this.generateRandomUsername();
+
+        if (!cleanUsername) {
+          cleanUsername = this.generateRandomUsername();
+        }
 
         let address = `${cleanUsername}@${domain}`;
 
@@ -148,7 +175,7 @@ export class MailTmProvider implements IEmailProvider {
           }
           if (createRes.status === 422 || createRes.status === 400) {
             if (customUsername) {
-              throw new Error('This email username is already registered. Please choose another username.');
+              throw new Error('This email username is already registered on this domain. Please choose another username.');
             }
             const uniqueUsername = `${cleanUsername}${Math.floor(Math.random() * 9000 + 1000)}`;
             const uniqueAddress = `${uniqueUsername}@${domain}`;
@@ -173,6 +200,15 @@ export class MailTmProvider implements IEmailProvider {
         if (err.message && err.message.includes('already claimed')) {
           throw err;
         }
+      }
+    }
+
+    // Fallback: If requested domain wasn't matched on any specific node, retry with default first available node domain
+    if (cleanRequestedDomain) {
+      try {
+        return await this.createMailbox(undefined, customUsername, ownerId);
+      } catch (e) {
+        // Fall through
       }
     }
 

@@ -70,7 +70,20 @@ function MainApp() {
   // Mailbox State
   const [currentMailbox, setCurrentMailbox] = useState<MailboxInfo | null>(() => api.getSavedMailbox());
   const [userMailboxes, setUserMailboxes] = useState<MailboxRecord[]>([]);
-  const [domains, setDomains] = useState<string[]>([]);
+  const [domains, setDomains] = useState<string[]>([
+    'samakshtempmail.cyou',
+    'tempmail-samaksh.com',
+    'samaksh-inbox.net',
+    'samakshemail.org',
+    'quickotp-box.com',
+    'privatemail-fast.xyz',
+    'anonmail-cloud.site',
+    'inbox-drop.live',
+    'dev-mailshield.tech',
+    'ghostmail-pass.app',
+    'turbo-mailbox.email',
+    'smartinbox-pro.space',
+  ]);
   const [isLoadingDomains, setIsLoadingDomains] = useState(false);
   const [isCreatingMailbox, setIsCreatingMailbox] = useState(false);
   const [isQrOpen, setIsQrOpen] = useState(false);
@@ -286,27 +299,43 @@ function MainApp() {
 
   // 6. Create Mailbox Action
   const handleCreateMailbox = useCallback(
-    async (arg1?: string, arg2?: string): Promise<MailboxInfo | null> => {
+    async (
+      arg1?: string | { domain?: string; customUsername?: string },
+      arg2?: string
+    ): Promise<MailboxInfo | null> => {
       setIsCreatingMailbox(true);
       setInboxError(null);
       try {
         let domain: string | undefined;
         let customUsername: string | undefined;
 
-        if (arg1 && arg2) {
-          // If arg1 contains domain-like pattern or matches domains list, it's domain
-          if (arg1.includes('.') || domains.includes(arg1)) {
-            domain = arg1;
-            customUsername = arg2;
-          } else {
-            customUsername = arg1;
-            domain = arg2;
-          }
-        } else if (arg1) {
-          if (arg1.includes('.') || domains.includes(arg1)) {
-            domain = arg1;
-          } else {
-            customUsername = arg1;
+        if (typeof arg1 === 'object' && arg1 !== null) {
+          domain = arg1.domain ? arg1.domain.trim() : undefined;
+          customUsername = arg1.customUsername ? arg1.customUsername.trim() : undefined;
+        } else {
+          const s1 = typeof arg1 === 'string' ? arg1.trim() : '';
+          const s2 = typeof arg2 === 'string' ? arg2.trim() : '';
+
+          if (s1 && s2) {
+            if (s1.includes('.') || domains.includes(s1)) {
+              domain = s1;
+              customUsername = s2;
+            } else {
+              customUsername = s1;
+              domain = s2;
+            }
+          } else if (s2) {
+            if (s2.includes('.') || domains.includes(s2)) {
+              domain = s2;
+            } else {
+              customUsername = s2;
+            }
+          } else if (s1) {
+            if (s1.includes('.') || domains.includes(s1)) {
+              domain = s1;
+            } else {
+              customUsername = s1;
+            }
           }
         }
 

@@ -6,20 +6,25 @@ import {
   Code,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   FileText,
-  Image as ImageIcon,
+  Globe,
   KeyRound,
+  Link2,
+  Lock,
   Mail,
   Paperclip,
   Printer,
   Shield,
+  Sparkles,
   Trash2,
   User,
   X,
   Zap,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { extractEmailLinks, ExtractedLink } from '../lib/linkExtractor.js';
 import { decodeQuotedPrintable, prepareEmailHtml } from '../lib/mimeUtils.js';
 import { EmailDetail, EmailSummary } from '../types.js';
 
@@ -47,13 +52,22 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
   const message = email || msgProp;
   const [viewMode, setViewMode] = useState<'html' | 'text' | 'raw'>('html');
   const [copiedSubject, setCopiedSubject] = useState(false);
-  const [allowImages, setAllowImages] = useState(true);
+  const [copiedLinkUrl, setCopiedLinkUrl] = useState<string | null>(null);
+  const [showAllLinks, setShowAllLinks] = useState(false);
 
   const detail = message as EmailDetail | null;
 
   // Extract and clean HTML and text content
-  const { rawHtml, sanitizedHtml, textContent, displaySubject } = useMemo(() => {
-    if (!message) return { rawHtml: '', sanitizedHtml: '', textContent: '', displaySubject: '' };
+  const { rawHtml, sanitizedHtml, textContent, displaySubject, extractedLinks } = useMemo(() => {
+    if (!message) {
+      return {
+        rawHtml: '',
+        sanitizedHtml: '',
+        textContent: '',
+        displaySubject: '',
+        extractedLinks: [] as ExtractedLink[],
+      };
+    }
 
     let htmlStr = '';
     if (detail?.html) {
@@ -91,11 +105,14 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     const cleanText = decodeQuotedPrintable(rawText);
     const cleanSubject = decodeQuotedPrintable(message.subject || '(No Subject)');
 
+    const links = extractEmailLinks(preparedHtml || htmlStr, cleanText);
+
     return {
       rawHtml: preparedHtml || htmlStr,
       sanitizedHtml: cleanSanitized,
       textContent: cleanText,
       displaySubject: cleanSubject,
+      extractedLinks: links,
     };
   }, [message, detail]);
 
@@ -107,7 +124,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-md w-full text-center space-y-4 shadow-2xl">
           <div className="w-12 h-12 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
           <h3 className="text-base font-bold text-white">Loading Message Content...</h3>
-          <p className="text-xs text-slate-400">Decrypting message body and extracting verification codes.</p>
+          <p className="text-xs text-slate-400">Decrypting message body and extracting verification codes & links.</p>
         </div>
       </div>
     );
@@ -119,11 +136,14 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
     window.print();
   };
 
-  const handleCopySubject = () => {
-    navigator.clipboard.writeText(displaySubject);
-    setCopiedSubject(true);
-    setTimeout(() => setCopiedSubject(false), 2000);
+  const handleCopyLink = (url: string) => {
+    navigator.clipboard.writeText(url);
+    setCopiedLinkUrl(url);
+    setTimeout(() => setCopiedLinkUrl(null), 2000);
   };
+
+  const primaryActionLink = extractedLinks.find((l) => l.isAction) || (extractedLinks.length > 0 ? extractedLinks[0] : null);
+  const otpCode = message.detectedOtp?.code;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
@@ -138,6 +158,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
+
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-white truncate" title={displaySubject}>
                 {displaySubject}
@@ -181,47 +202,163 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
           </div>
         </div>
 
-        {/* OTP High-Priority Banner (If extracted) */}
-        {message.detectedOtp && (
-          <div className="p-3 sm:p-4 bg-gradient-to-r from-purple-950/80 via-purple-900/50 to-slate-900 border-b border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-500/20 text-purple-300 flex items-center justify-center border border-purple-500/40 shrink-0">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <div>
+        {/* ULTRA-AESTHETIC OTP SHOWCASE BANNER */}
+        {otpCode && (
+          <div className="p-4 sm:p-5 bg-gradient-to-r from-cyan-950/90 via-slate-900 to-indigo-950/90 border-b border-cyan-500/40 relative overflow-hidden shrink-0 shadow-lg">
+            <div className="absolute -top-12 -right-12 w-40 h-40 bg-cyan-500/15 rounded-full blur-2xl pointer-events-none" />
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-white">Verification Code Detected</span>
-                  <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold border border-purple-500/30">
-                    High Confidence
+                  <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-extrabold uppercase tracking-wider border border-cyan-500/40 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-cyan-400 animate-pulse" />
+                    <span>Instant Verification Code</span>
                   </span>
+                  <span className="text-[11px] text-slate-400">1-Click Auto-Copy</span>
                 </div>
-                <div className="font-mono text-lg sm:text-2xl font-extrabold text-purple-200 tracking-wider">
-                  {message.detectedOtp.code}
+
+                {/* Digit-by-digit aesthetic cards */}
+                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap pt-1">
+                  {otpCode.split('').map((char, idx) => (
+                    <span
+                      key={idx}
+                      className={`inline-flex items-center justify-center min-w-[34px] sm:min-w-[42px] h-10 sm:h-12 px-2 rounded-xl font-mono text-lg sm:text-2xl font-black shadow-md border transition-all ${
+                        char === '-'
+                          ? 'bg-transparent border-transparent text-slate-500 text-base min-w-[12px]'
+                          : 'bg-slate-950/90 border-cyan-500/50 text-cyan-300 shadow-cyan-500/10'
+                      }`}
+                    >
+                      {char}
+                    </span>
+                  ))}
                 </div>
+
+                {message.detectedOtp?.contextSnippet && (
+                  <p className="text-[11px] text-slate-400 italic max-w-xl truncate pt-0.5">
+                    "{message.detectedOtp.contextSnippet}"
+                  </p>
+                )}
+              </div>
+
+              {/* Copy Button */}
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => onCopyOtp(otpCode)}
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-black text-xs sm:text-sm shadow-xl shadow-cyan-500/25 flex items-center justify-center gap-2 transition-all active:scale-95 cursor-pointer"
+                >
+                  {copiedOtp === otpCode ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-950 font-extrabold stroke-[3]" />
+                      <span>Copied to Clipboard!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4 text-slate-950" />
+                      <span>Copy OTP ({otpCode})</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ACTIONABLE VERIFICATION & ACTIVATION LINKS BANNER */}
+        {primaryActionLink && (
+          <div className="p-3 sm:p-4 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 border-b border-emerald-500/30 shrink-0">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/40 shrink-0 mt-0.5">
+                  <Link2 className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-white">Action / Verification Link Detected</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-semibold border border-emerald-500/30">
+                      {primaryActionLink.category.toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate max-w-md font-mono mt-0.5" title={primaryActionLink.url}>
+                    {primaryActionLink.url}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={primaryActionLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 transition-all"
+                >
+                  <span>{primaryActionLink.label || 'Open Link'}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+
+                <button
+                  onClick={() => handleCopyLink(primaryActionLink.url)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700"
+                  title="Copy link address"
+                >
+                  {copiedLinkUrl === primaryActionLink.url ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {extractedLinks.length > 1 && (
+                  <button
+                    onClick={() => setShowAllLinks(!showAllLinks)}
+                    className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium border border-slate-700"
+                  >
+                    {showAllLinks ? 'Hide Links' : `All Links (${extractedLinks.length})`}
+                  </button>
+                )}
               </div>
             </div>
 
-            <button
-              onClick={() => onCopyOtp(message.detectedOtp!.code)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-purple-500/25 flex items-center justify-center gap-1.5 transition-all shrink-0 active:scale-95"
-            >
-              {copiedOtp === message.detectedOtp.code ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-300" />
-                  <span>Copied to Clipboard!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>Copy OTP Code</span>
-                </>
-              )}
-            </button>
+            {/* Expanded List of all links */}
+            {showAllLinks && extractedLinks.length > 1 && (
+              <div className="mt-3 pt-3 border-t border-slate-800/80 space-y-2 max-h-36 overflow-y-auto pr-1">
+                {extractedLinks.map((link, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-950/60 border border-slate-800 text-xs"
+                  >
+                    <div className="min-w-0 flex items-center gap-2">
+                      <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <div className="min-w-0 truncate font-mono text-[11px] text-slate-300" title={link.url}>
+                        {link.url}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => handleCopyLink(link.url)}
+                        className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px]"
+                        title="Copy link"
+                      >
+                        {copiedLinkUrl === link.url ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                      </button>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-400 font-semibold text-[10px] flex items-center gap-1"
+                      >
+                        <span>Open</span>
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {/* Sender & Meta details container */}
-        <div className="p-4 bg-slate-950/50 border-b border-slate-800 text-xs space-y-1.5 shrink-0">
+        <div className="p-3 sm:p-4 bg-slate-950/50 border-b border-slate-800 text-xs space-y-1.5 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-slate-500 font-semibold">From: </span>
@@ -250,7 +387,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
                     viewMode === 'html' ? 'bg-cyan-500 text-slate-950 shadow-sm' : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  HTML & Images
+                  HTML & Visuals
                 </button>
               )}
               <button
@@ -341,7 +478,7 @@ export const EmailViewerModal: React.FC<EmailViewerModalProps> = ({
         <div className="p-3 px-5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
           <div className="flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Encrypted In-Memory Sandbox • Images & OTPs Safe</span>
+            <span>Real MX Sandbox • Instant OTPs & Direct Action Links</span>
           </div>
           <button
             onClick={onClose}
