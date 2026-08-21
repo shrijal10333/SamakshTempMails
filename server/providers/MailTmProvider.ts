@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { EmailDetail, EmailSummary } from '../../src/types.js';
+import { tempMailStore } from '../db/store.js';
 import { extractOtp } from '../utils/otpExtractor.js';
 import { CreatedMailboxResult, IEmailProvider, ProviderHealthResult } from './EmailProvider.js';
 
@@ -89,7 +90,7 @@ export class MailTmProvider implements IEmailProvider {
     return allDomains.length > 0 ? allDomains : ['westcast-systems.com', 'emalupe.com'];
   }
 
-  public async createMailbox(requestedDomain?: string, customUsername?: string): Promise<CreatedMailboxResult> {
+  public async createMailbox(requestedDomain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult> {
     let lastError: any = null;
 
     for (const node of this.nodes) {
@@ -110,11 +111,28 @@ export class MailTmProvider implements IEmailProvider {
           ? requestedDomain
           : nodeDomains[0];
 
-        const cleanUsername = customUsername
+        let cleanUsername = customUsername
           ? customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)
           : this.generateRandomUsername();
 
-        const address = `${cleanUsername}@${domain}`;
+        let address = `${cleanUsername}@${domain}`;
+
+        // Check if custom username is already claimed by someone else in our system
+        if (customUsername && tempMailStore.isAddressClaimedByOther(address, ownerId)) {
+          throw new Error('This email address is already claimed by another user. Please choose a different username.');
+        }
+
+        // If random, ensure not claimed by other
+        if (!customUsername) {
+          for (let i = 0; i < 15; i++) {
+            if (!tempMailStore.isAddressClaimedByOther(address, ownerId)) {
+              break;
+            }
+            cleanUsername = this.generateRandomUsername();
+            address = `${cleanUsername}@${domain}`;
+          }
+        }
+
         const password = `Pass${Math.floor(Math.random() * 900000 + 100000)}x`;
 
         // 1. Create account on node
@@ -129,6 +147,9 @@ export class MailTmProvider implements IEmailProvider {
             continue; // Try next node
           }
           if (createRes.status === 422 || createRes.status === 400) {
+            if (customUsername) {
+              throw new Error('This email username is already registered. Please choose another username.');
+            }
             const uniqueUsername = `${cleanUsername}${Math.floor(Math.random() * 9000 + 1000)}`;
             const uniqueAddress = `${uniqueUsername}@${domain}`;
             const retryRes = await this.fetchWithNode(node, '/accounts', {
@@ -149,11 +170,15 @@ export class MailTmProvider implements IEmailProvider {
         return this.obtainToken(node, accountData.address || address, password, domain, cleanUsername);
       } catch (err: any) {
         lastError = err;
+        if (err.message && err.message.includes('already claimed')) {
+          throw err;
+        }
       }
     }
 
     throw lastError || new Error('All temporary email nodes are currently busy. Please retry in a few moments.');
   }
+
 
   private async obtainToken(
     node: ProviderNode,

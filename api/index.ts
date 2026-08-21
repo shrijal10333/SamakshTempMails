@@ -226,19 +226,31 @@ app.post(
   async (req: Request, res: Response<CreateMailboxResponse>) => {
     try {
       const { domain, customUsername } = req.body || {};
+      const ownerId = (
+        req.headers['x-user-id'] ||
+        req.headers['x-client-session'] ||
+        req.body?.userId ||
+        req.ip ||
+        'guest'
+      ).toString();
 
-      const result = await emailProvider.createMailbox(domain, customUsername);
+      const result = await emailProvider.createMailbox(domain, customUsername, ownerId);
 
-      tempMailStore.saveMailbox({
-        id: result.id,
-        address: result.address,
-        domain: result.domain,
-        token: result.token,
-        createdAt: result.createdAt,
-        expiresAt: result.expiresAt,
-        lastActive: Date.now(),
-        messageCount: 0,
-      });
+      tempMailStore.saveMailbox(
+        {
+          id: result.id,
+          address: result.address,
+          domain: result.domain,
+          token: result.token,
+          ownerId,
+          createdAt: result.createdAt,
+          expiresAt: result.expiresAt,
+          lastActive: Date.now(),
+          messageCount: 0,
+        },
+        ownerId
+      );
+
 
       res.json({
         success: true,

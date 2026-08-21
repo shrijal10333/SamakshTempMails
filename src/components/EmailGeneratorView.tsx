@@ -56,8 +56,6 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
       const mailbox = await onGenerate(customUsername.trim() || undefined, activeDomain);
       if (mailbox) {
         setCreatedMailbox(mailbox);
-        // Award XP for mailbox creation
-        awardXpAndCoins(15, 5, '📧 Generated new disposable mailbox');
       }
     } catch (err) {
       console.error('Failed to create mailbox:', err);
@@ -65,6 +63,7 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
       setIsGenerating(false);
     }
   };
+
 
   const handleCopy = () => {
     if (!createdMailbox) return;
@@ -153,16 +152,17 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
             {isGenerating ? (
               <>
                 <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Provisioning Mailbox...</span>
+                <span>Provisioning Exclusive Mailbox...</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Generate Disposable Mailbox (+15 XP)</span>
+                <span>Generate Exclusive Mailbox</span>
               </>
             )}
           </button>
         </form>
+
 
         {/* Success Card if created */}
         {createdMailbox && (
@@ -231,19 +231,20 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
         </div>
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
           <Shield className="w-5 h-5 text-purple-400 mb-2" />
-          <h4 className="text-xs font-bold text-white">Zero Tracking</h4>
+          <h4 className="text-xs font-bold text-white">Strict Ownership</h4>
           <p className="text-[11px] text-slate-400 mt-1">
-            Protect your real identity from marketing spammers, trackers, and data breaches.
+            Once you claim an email address, no other user can take or access it. Your inbox stays exclusively yours.
           </p>
         </div>
         <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800/80">
-          <Sparkles className="w-5 h-5 text-amber-400 mb-2" />
-          <h4 className="text-xs font-bold text-white">Earn Samaksh Coins</h4>
+          <Sparkles className="w-5 h-5 text-emerald-400 mb-2" />
+          <h4 className="text-xs font-bold text-white">Strict OTP Intelligence</h4>
           <p className="text-[11px] text-slate-400 mt-1">
-            Level up your account rank and unlock exclusive cosmetic badges and titles in the shop.
+            High-precision algorithmic OTP extractor detects genuine verification codes and filters out random numbers.
           </p>
         </div>
       </div>
+
     </div>
   );
 };

@@ -21,9 +21,10 @@ export interface ProviderHealthResult {
 export interface IEmailProvider {
   readonly name: string;
   getDomains(): Promise<string[]>;
-  createMailbox(domain?: string, customUsername?: string): Promise<CreatedMailboxResult>;
+  createMailbox(domain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult>;
   getMessages(token: string, mailboxId: string): Promise<EmailSummary[]>;
   getMessage(token: string, messageId: string): Promise<EmailDetail>;
   deleteMessage(token: string, messageId: string): Promise<boolean>;
   getProviderHealth(): Promise<ProviderHealthResult>;
 }
+

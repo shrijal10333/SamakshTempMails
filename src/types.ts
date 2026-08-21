@@ -231,13 +231,9 @@ export type DashboardTab =
   | 'generator'
   | 'create-email'
   | 'history'
-  | 'economy'
-  | 'rewards'
-  | 'achievements'
-  | 'leaderboard'
-  | 'shop'
   | 'notifications'
   | 'profile'
   | 'settings'
   | 'admin'
   | 'help';
+

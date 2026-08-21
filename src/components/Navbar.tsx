@@ -4,6 +4,7 @@ import {
   Copy,
   Flame,
   Gift,
+  History,
   Image as ImageIcon,
   KeyRound,
   LogOut,
@@ -15,6 +16,7 @@ import {
   User,
   Zap,
 } from 'lucide-react';
+
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.js';
 import { calculateLevel } from '../lib/constants.js';
@@ -158,26 +160,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {currentUser && userProfile ? (
           <>
-            {/* Coins Balance Pill */}
-            <button
-              onClick={() => onSelectTab('economy')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold text-xs transition-all shadow-sm"
-              title="Your Samaksh Coins"
-            >
-              <span>🪙</span>
-              <span className="font-mono">{userProfile.coins || 0}</span>
-            </button>
-
-            {/* Streak Pill */}
-            <button
-              onClick={() => onSelectTab('rewards')}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 font-bold text-xs transition-all"
-              title="Daily Claim Streak"
-            >
-              <Flame className="w-3.5 h-3.5 text-orange-400" />
-              <span>{userProfile.dailyStreak || 0}d</span>
-            </button>
-
             {/* Notifications Popover Trigger */}
             <div className="relative">
               <button
@@ -251,7 +233,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {userProfile.displayName || userProfile.username}
                   </div>
                   <div className="text-[10px] text-cyan-400 font-semibold">
-                    Lvl {levelInfo.level}
+                    Verified User
                   </div>
                 </div>
               </button>
@@ -271,12 +253,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     onClick={() => {
                       setShowUserDropdown(false);
-                      onSelectTab('economy');
+                      onSelectTab('history');
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors"
                   >
-                    <Coins className="w-4 h-4 text-amber-400" />
-                    <span>Wallet & Coins</span>
+                    <History className="w-4 h-4 text-cyan-400" />
+                    <span>Email History</span>
                   </button>
                   <button
                     onClick={() => {
@@ -316,10 +298,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => onOpenAuthModal('register')}
               className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-xs shadow-md shadow-cyan-500/20 transition-all"
             >
-              Sign Up (+100 🪙)
+              Sign Up
             </button>
           </div>
         )}
+
       </div>
     </header>
   );

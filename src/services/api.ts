@@ -1,9 +1,24 @@
-import { AdminStats, CreateMailboxResponse, EmailDetail, EmailSummary, GetDomainsResponse, GetMessageResponse, GetMessagesResponse, MailboxInfo } from '../types.js';
+import { AdminStats, CreateMailboxResponse, EmailDetail, EmailSummary, GetDomainsResponse, GetMessageResponse, GetMessagesResponse, MailboxInfo, MailboxRecord } from '../types.js';
 
 const STORAGE_KEY = 'samaksh_tempmail_current_mailbox';
+const HISTORY_KEY = 'samaksh_tempmail_history';
+const SESSION_KEY = 'samaksh_client_session_id';
+
+function getOrCreateClientSession(): string {
+  try {
+    let session = localStorage.getItem(SESSION_KEY);
+    if (!session) {
+      session = 'sess_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
+      localStorage.setItem(SESSION_KEY, session);
+    }
+    return session;
+  } catch {
+    return 'sess_fallback_' + Date.now();
+  }
+}
 
 export const api = {
-  // Store mailbox locally for tab reloads
+  // Store current active mailbox locally
   getSavedMailbox(): MailboxInfo | null {
     try {
       const data = localStorage.getItem(STORAGE_KEY);
@@ -17,11 +32,66 @@ export const api = {
     try {
       if (mailbox) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(mailbox));
+        // Also archive into persistent history
+        this.addToHistory({
+          id: mailbox.id,
+          userId: 'guest',
+          address: mailbox.address,
+          domain: mailbox.domain,
+          username: mailbox.username,
+          token: mailbox.token,
+          messagesCount: 0,
+          status: 'active',
+          createdAt: new Date(mailbox.createdAt || Date.now()).toISOString(),
+          expiresAt: mailbox.expiresAt ? new Date(mailbox.expiresAt).toISOString() : undefined,
+        });
       } else {
         localStorage.removeItem(STORAGE_KEY);
       }
     } catch (e) {
       console.error('Failed to save mailbox to localStorage', e);
+    }
+  },
+
+  // Persistent Mailbox History for All Generated Emails
+  getHistory(): MailboxRecord[] {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      if (!raw) return [];
+      const parsed: MailboxRecord[] = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  addToHistory(record: MailboxRecord) {
+    try {
+      const existing = this.getHistory();
+      // Avoid duplicate IDs or duplicate addresses
+      const filtered = existing.filter((item) => item.id !== record.id && item.address.toLowerCase() !== record.address.toLowerCase());
+      const updated = [record, ...filtered];
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(updated.slice(0, 100)));
+    } catch (e) {
+      console.error('Failed to add to history', e);
+    }
+  },
+
+  deleteFromHistory(id: string) {
+    try {
+      const existing = this.getHistory();
+      const updated = existing.filter((item) => item.id !== id && item.address !== id);
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.error('Failed to delete from history', e);
+    }
+  },
+
+  clearHistory() {
+    try {
+      localStorage.removeItem(HISTORY_KEY);
+    } catch (e) {
+      console.error('Failed to clear history', e);
     }
   },
 
@@ -37,12 +107,19 @@ export const api = {
     return data.domains;
   },
 
-  async createMailbox(options?: { domain?: string; customUsername?: string }): Promise<MailboxInfo> {
+  async createMailbox(options?: { domain?: string; customUsername?: string; userId?: string }): Promise<MailboxInfo> {
+    const clientSession = getOrCreateClientSession();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-client-session': clientSession,
+    };
+    if (options?.userId) {
+      headers['x-user-id'] = options.userId;
+    }
+
     const res = await fetch('/api/mailbox', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(options || {}),
     });
 
@@ -56,9 +133,11 @@ export const api = {
   },
 
   async getMessages(mailbox: MailboxInfo): Promise<EmailSummary[]> {
+    const clientSession = getOrCreateClientSession();
     const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages`, {
       headers: {
         Authorization: `Bearer ${mailbox.token}`,
+        'x-client-session': clientSession,
       },
     });
 
@@ -74,9 +153,11 @@ export const api = {
   },
 
   async getMessage(mailbox: MailboxInfo, messageId: string): Promise<EmailDetail> {
+    const clientSession = getOrCreateClientSession();
     const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages/${encodeURIComponent(messageId)}`, {
       headers: {
         Authorization: `Bearer ${mailbox.token}`,
+        'x-client-session': clientSession,
       },
     });
 
@@ -117,3 +198,4 @@ export const api = {
     return data.stats;
   },
 };
+

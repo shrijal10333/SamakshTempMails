@@ -23,15 +23,35 @@ export class CustomDomainProvider implements IEmailProvider {
     }
   }
 
-  public async createMailbox(requestedDomain?: string, customUsername?: string): Promise<CreatedMailboxResult> {
+  public async createMailbox(requestedDomain?: string, customUsername?: string, ownerId?: string): Promise<CreatedMailboxResult> {
     const targetDomain = (requestedDomain || this.customDomain).toLowerCase().trim();
 
     if (targetDomain === this.customDomain || targetDomain.includes('samakshtempmail')) {
-      const cleanUsername = customUsername
-        ? customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)
-        : this.generateRandomUsername();
+      let cleanUsername = '';
+      let address = '';
 
-      const address = `${cleanUsername}@${this.customDomain}`;
+      if (customUsername) {
+        cleanUsername = customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24);
+        if (!cleanUsername) {
+          cleanUsername = this.generateRandomUsername();
+        }
+        address = `${cleanUsername}@${this.customDomain}`;
+
+        // Verify if address is already claimed by another user
+        if (tempMailStore.isAddressClaimedByOther(address, ownerId)) {
+          throw new Error('This email address is already claimed by another user. Please choose a different username.');
+        }
+      } else {
+        // Generate an unclaimed random address
+        for (let i = 0; i < 20; i++) {
+          cleanUsername = this.generateRandomUsername();
+          address = `${cleanUsername}@${this.customDomain}`;
+          if (!tempMailStore.isAddressClaimedByOther(address, ownerId)) {
+            break;
+          }
+        }
+      }
+
       const id = `cb_${cleanUsername}_${Date.now()}`;
       const token = `cd_token_${id}_${crypto.randomUUID()}`;
 
@@ -47,8 +67,9 @@ export class CustomDomainProvider implements IEmailProvider {
     }
 
     // Route public pool requests to MailTmProvider engine
-    return this.mailTmProvider.createMailbox(targetDomain, customUsername);
+    return this.mailTmProvider.createMailbox(targetDomain, customUsername, ownerId);
   }
+
 
   public async getMessages(token: string, mailboxId: string): Promise<EmailSummary[]> {
     if (

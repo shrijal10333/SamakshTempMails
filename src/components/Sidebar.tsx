@@ -57,33 +57,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     adminOnly?: boolean;
   }> = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: 'my-emails', label: 'My Emails', icon: <Mail className="w-4 h-4" /> },
+    { id: 'my-emails', label: 'My Inboxes', icon: <Mail className="w-4 h-4" /> },
     {
       id: 'inbox',
-      label: 'Inbox',
+      label: 'Live Inbox',
       icon: <Inbox className="w-4 h-4" />,
       badge: unreadCount > 0 ? unreadCount : undefined,
       badgeColor: 'bg-cyan-500 text-slate-950',
     },
-    { id: 'create-email', label: 'Create Email', icon: <PlusCircle className="w-4 h-4" /> },
+    { id: 'create-email', label: 'Generate Mail', icon: <PlusCircle className="w-4 h-4" /> },
     { id: 'history', label: 'Email History', icon: <History className="w-4 h-4" /> },
-    {
-      id: 'economy',
-      label: 'Economy & Wallet',
-      icon: <Coins className="w-4 h-4" />,
-      badge: userProfile ? `🪙 ${userProfile.coins}` : undefined,
-      badgeColor: 'bg-amber-500/20 text-amber-300 border border-amber-500/30',
-    },
-    {
-      id: 'rewards',
-      label: 'Daily Rewards',
-      icon: <Gift className="w-4 h-4" />,
-      badge: userProfile && userProfile.lastClaimDate !== new Date().toISOString().split('T')[0] ? 'Claim' : undefined,
-      badgeColor: 'bg-emerald-500 text-slate-950 animate-pulse font-bold',
-    },
-    { id: 'shop', label: 'Coin Shop', icon: <ShoppingBag className="w-4 h-4" /> },
-    { id: 'achievements', label: 'Achievements', icon: <Trophy className="w-4 h-4" /> },
-    { id: 'leaderboard', label: 'Leaderboard', icon: <Users className="w-4 h-4" /> },
     {
       id: 'notifications',
       label: 'Notifications',
@@ -103,6 +86,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badgeColor: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
     },
   ];
+
 
   const handleNavClick = (tab: DashboardTab) => {
     onSelectTab(tab);

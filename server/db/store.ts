@@ -6,14 +6,25 @@ export interface StoredMailboxRecord {
   address: string;
   domain: string;
   token: string;
+  ownerId?: string;
   createdAt: number;
   expiresAt: number | null;
   lastActive: number;
   messageCount: number;
 }
 
+interface ClaimedAddressEntry {
+  address: string;
+  ownerId: string;
+  mailboxId: string;
+  claimedAt: number;
+  token: string;
+}
+
 class TempMailStore {
   private mailboxes: Map<string, StoredMailboxRecord> = new Map();
+  // Map address to owner claim record
+  private claimedAddresses: Map<string, ClaimedAddressEntry> = new Map();
   // Store messages mapped by mailboxId, address, and username
   private customDomainMessages: Map<string, EmailDetail[]> = new Map();
   private allCustomDomainMessages: EmailDetail[] = [];
@@ -42,12 +53,50 @@ class TempMailStore {
     this.totalMessagesProcessed++;
   }
 
-  public saveMailbox(mailbox: StoredMailboxRecord) {
+  /**
+   * Checks if an email address is already claimed by a DIFFERENT user.
+   */
+  public isAddressClaimedByOther(address: string, ownerId?: string): boolean {
+    if (!address) return false;
+    const clean = address.trim().toLowerCase();
+    const claim = this.claimedAddresses.get(clean);
+    if (!claim) return false;
+    // If ownerId provided and matches the claim, it's allowed for the original owner
+    if (ownerId && claim.ownerId === ownerId) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Returns claim entry if exists
+   */
+  public getClaim(address: string): ClaimedAddressEntry | undefined {
+    return this.claimedAddresses.get(address.trim().toLowerCase());
+  }
+
+  public saveMailbox(mailbox: StoredMailboxRecord, ownerId?: string) {
+    if (ownerId) {
+      mailbox.ownerId = ownerId;
+    }
+    const cleanAddr = mailbox.address.toLowerCase().trim();
     this.mailboxes.set(mailbox.id, mailbox);
     // Also index by address for instant reverse lookup
-    this.mailboxes.set(`addr_${mailbox.address.toLowerCase().trim()}`, mailbox);
+    this.mailboxes.set(`addr_${cleanAddr}`, mailbox);
+
+    // Register exclusive address claim
+    const effectiveOwner = mailbox.ownerId || ownerId || 'guest_default';
+    this.claimedAddresses.set(cleanAddr, {
+      address: cleanAddr,
+      ownerId: effectiveOwner,
+      mailboxId: mailbox.id,
+      claimedAt: mailbox.createdAt || Date.now(),
+      token: mailbox.token,
+    });
+
     this.totalCreatedCount++;
   }
+
 
   public getMailbox(id: string): StoredMailboxRecord | undefined {
     if (!id) return undefined;

@@ -16,12 +16,10 @@ import {
   where,
 } from 'firebase/firestore';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AchievementsView } from './components/AchievementsView.js';
 import { AdminPanelView } from './components/AdminPanelView.js';
 import { AnimeBackground, AnimeWallpaperId } from './components/AnimeBackground.js';
 import { AuthModal } from './components/AuthModal.js';
 import { DashboardOverview } from './components/DashboardOverview.js';
-import { EconomyView } from './components/EconomyView.js';
 import { EmailGeneratorView } from './components/EmailGeneratorView.js';
 import { EmailHistoryView } from './components/EmailHistoryView.js';
 import { EmailViewerModal } from './components/EmailViewerModal.js';
@@ -29,17 +27,15 @@ import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { HelpFaqView } from './components/HelpFaqView.js';
 import { InboxView } from './components/InboxView.js';
 import { LandingPage } from './components/LandingPage.js';
-import { LeaderboardView } from './components/LeaderboardView.js';
 import { MyEmailsView } from './components/MyEmailsView.js';
 import { Navbar } from './components/Navbar.js';
 import { NotificationToast, playNotificationChime, ToastMessage } from './components/NotificationToast.js';
 import { NotificationsCenter } from './components/NotificationsCenter.js';
 import { ProfileView } from './components/ProfileView.js';
 import { QrCodeModal } from './components/QrCodeModal.js';
-import { RewardsView } from './components/RewardsView.js';
 import { SettingsView } from './components/SettingsView.js';
-import { ShopView } from './components/ShopView.js';
 import { Sidebar } from './components/Sidebar.js';
+
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { db } from './lib/firebase.js';
 import { api } from './services/api.js';
@@ -170,15 +166,17 @@ function MainApp() {
     loadDomains();
   }, [loadDomains]);
 
-  // 2. Real-Time Firestore Sync for User's Saved Mailboxes
-  useEffect(() => {
+  // 2. Real-Time Sync for User's Saved Mailboxes & History
+  const refreshLocalHistory = useCallback(() => {
     if (!currentUser) {
-      // Local fallback for guest
-      const localBox = api.getSavedMailbox();
-      if (localBox) {
-        setUserMailboxes([
-          {
-            id: 'local_current',
+      const historyList = api.getHistory();
+      if (historyList.length > 0) {
+        setUserMailboxes(historyList);
+      } else {
+        const localBox = api.getSavedMailbox();
+        if (localBox) {
+          const defaultRecord: MailboxRecord = {
+            id: localBox.id || 'local_current',
             userId: 'guest',
             address: localBox.address,
             domain: localBox.domain || localBox.address.split('@')[1] || '',
@@ -188,9 +186,19 @@ function MainApp() {
             status: 'active',
             createdAt: new Date(localBox.createdAt || Date.now()).toISOString(),
             expiresAt: localBox.expiresAt ? new Date(localBox.expiresAt).toISOString() : undefined,
-          },
-        ]);
+          };
+          api.addToHistory(defaultRecord);
+          setUserMailboxes([defaultRecord]);
+        } else {
+          setUserMailboxes([]);
+        }
       }
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      refreshLocalHistory();
       return;
     }
 
@@ -208,10 +216,13 @@ function MainApp() {
       setUserMailboxes(list);
     }, (error) => {
       console.error('Mailboxes sync error:', error);
+      // Fallback to local history
+      setUserMailboxes(api.getHistory());
     });
 
     return () => unsubscribe();
-  }, [currentUser]);
+  }, [currentUser, refreshLocalHistory]);
+
 
   // 3. Real-Time Firestore Sync for Transactions
   useEffect(() => {
@@ -556,11 +567,15 @@ function MainApp() {
     });
   };
 
-  // Delete Mailbox from Firestore
+  // Delete Mailbox from History
   const handleDeleteSavedMailbox = async (id: string) => {
-    if (!currentUser) return;
     try {
-      await deleteDoc(doc(db, 'mailboxes', id));
+      api.deleteFromHistory(id);
+      if (currentUser) {
+        await deleteDoc(doc(db, 'mailboxes', id));
+      } else {
+        setUserMailboxes(api.getHistory());
+      }
       addToast({
         type: 'info',
         title: 'Mailbox Log Removed',
@@ -573,12 +588,15 @@ function MainApp() {
 
   // Clear all mailbox records
   const handleClearAllHistory = async () => {
-    if (!currentUser) return;
     try {
-      const snap = await getDocs(query(collection(db, 'mailboxes'), where('userId', '==', currentUser.uid)));
-      snap.forEach(async (d) => {
-        await deleteDoc(doc(db, 'mailboxes', d.id));
-      });
+      api.clearHistory();
+      if (currentUser) {
+        const snap = await getDocs(query(collection(db, 'mailboxes'), where('userId', '==', currentUser.uid)));
+        snap.forEach(async (d) => {
+          await deleteDoc(doc(db, 'mailboxes', d.id));
+        });
+      }
+      setUserMailboxes([]);
       addToast({
         type: 'info',
         title: 'History Cleared',
@@ -588,6 +606,7 @@ function MainApp() {
       console.error('Failed to clear history:', err);
     }
   };
+
 
   // Notification Handlers
   const handleMarkAllNotificationsRead = async () => {
@@ -633,14 +652,11 @@ function MainApp() {
   const handleNotificationClick = (item: NotificationItem) => {
     if (item.type === 'email' || item.type === 'otp') {
       setActiveTab('inbox');
-    } else if (item.type === 'reward') {
-      setActiveTab('rewards');
-    } else if (item.type === 'achievement') {
-      setActiveTab('achievements');
-    } else if (item.type === 'shop') {
-      setActiveTab('shop');
+    } else {
+      setActiveTab('overview');
     }
   };
+
 
   const unreadNotifications = notifications.filter((n) => !n.read);
 
@@ -733,6 +749,7 @@ function MainApp() {
                 <DashboardOverview
                   currentMailbox={currentMailbox}
                   userMailboxes={userMailboxes}
+                  history={userMailboxes}
                   messages={messages}
                   transactions={transactions}
                   onSelectTab={setActiveTab}
@@ -744,6 +761,7 @@ function MainApp() {
                 />
               </ErrorBoundary>
             )}
+
 
             {(activeTab === 'create-email' || activeTab === 'generator') && (
               <ErrorBoundary fallbackTitle="Generator Error" fallbackMessage="Unable to load email generator.">
@@ -798,6 +816,7 @@ function MainApp() {
               <ErrorBoundary fallbackTitle="History Error" fallbackMessage="Unable to load email history.">
                 <EmailHistoryView
                   history={userMailboxes}
+                  currentMailbox={currentMailbox}
                   onSelectMailbox={handleSelectSavedMailbox}
                   onDeleteRecord={handleDeleteSavedMailbox}
                   onClearAllHistory={handleClearAllHistory}
@@ -805,38 +824,6 @@ function MainApp() {
               </ErrorBoundary>
             )}
 
-            {activeTab === 'economy' && (
-              <ErrorBoundary fallbackTitle="Economy Error" fallbackMessage="Unable to load economy ledger.">
-                <EconomyView
-                  transactions={transactions}
-                  onSelectTab={setActiveTab}
-                />
-              </ErrorBoundary>
-            )}
-
-            {activeTab === 'rewards' && (
-              <ErrorBoundary fallbackTitle="Rewards Error" fallbackMessage="Unable to load daily rewards.">
-                <RewardsView />
-              </ErrorBoundary>
-            )}
-
-            {activeTab === 'shop' && (
-              <ErrorBoundary fallbackTitle="Shop Error" fallbackMessage="Unable to load cosmetics shop.">
-                <ShopView />
-              </ErrorBoundary>
-            )}
-
-            {activeTab === 'achievements' && (
-              <ErrorBoundary fallbackTitle="Achievements Error" fallbackMessage="Unable to load achievements.">
-                <AchievementsView />
-              </ErrorBoundary>
-            )}
-
-            {activeTab === 'leaderboard' && (
-              <ErrorBoundary fallbackTitle="Leaderboard Error" fallbackMessage="Unable to load leaderboard ranking.">
-                <LeaderboardView />
-              </ErrorBoundary>
-            )}
 
             {activeTab === 'notifications' && (
               <ErrorBoundary fallbackTitle="Notifications Error" fallbackMessage="Unable to load notifications.">
@@ -848,6 +835,7 @@ function MainApp() {
                 />
               </ErrorBoundary>
             )}
+
 
             {activeTab === 'profile' && (
               <ErrorBoundary fallbackTitle="Profile Error" fallbackMessage="Unable to load profile.">
