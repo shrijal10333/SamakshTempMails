@@ -98,19 +98,20 @@ export const api = {
   async getDomains(): Promise<string[]> {
     const FALLBACK_DOMAINS = [
       'samakshtempmail.cyou',
+      '1secmail.com',
+      '1secmail.org',
+      '1secmail.net',
+      'kzccv.com',
+      'qiott.com',
+      'wuuvo.com',
+      'esiix.com',
+      'brefh.com',
+      'icznn.com',
+      'vjuum.com',
+      'laafd.com',
+      'txcct.com',
       'westcast-systems.com',
       'emalupe.com',
-      'tempmail-samaksh.com',
-      'samaksh-inbox.net',
-      'samakshemail.org',
-      'quickotp-box.com',
-      'privatemail-fast.xyz',
-      'anonmail-cloud.site',
-      'inbox-drop.live',
-      'dev-mailshield.tech',
-      'ghostmail-pass.app',
-      'turbo-mailbox.email',
-      'smartinbox-pro.space',
     ];
 
     try {

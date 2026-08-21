@@ -218,19 +218,20 @@ router.get('/health', async (req: Request, res: Response) => {
 router.get('/domains', async (req: Request, res: Response<GetDomainsResponse>) => {
   const fallbackDomains = [
     'samakshtempmail.cyou',
+    '1secmail.com',
+    '1secmail.org',
+    '1secmail.net',
+    'kzccv.com',
+    'qiott.com',
+    'wuuvo.com',
+    'esiix.com',
+    'brefh.com',
+    'icznn.com',
+    'vjuum.com',
+    'laafd.com',
+    'txcct.com',
     'westcast-systems.com',
     'emalupe.com',
-    'tempmail-samaksh.com',
-    'samaksh-inbox.net',
-    'samakshemail.org',
-    'quickotp-box.com',
-    'privatemail-fast.xyz',
-    'anonmail-cloud.site',
-    'inbox-drop.live',
-    'dev-mailshield.tech',
-    'ghostmail-pass.app',
-    'turbo-mailbox.email',
-    'smartinbox-pro.space',
   ];
 
   try {
@@ -332,6 +333,10 @@ router.get(
           : `${mailboxId.replace(/^cb_/, '').split('_')[0]}@${process.env.CUSTOM_DOMAIN || 'samakshtempmail.cyou'}`;
         storedRecord = tempMailStore.getOrCreateMailboxByAddress(address);
         token = token || storedRecord.token;
+      }
+
+      if (!token && (mailboxId.startsWith('sec_') || clientToken.startsWith('sec_token_'))) {
+        token = clientToken || `sec_token_${mailboxId}`;
       }
 
       if (!token) {

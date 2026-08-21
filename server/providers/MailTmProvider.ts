@@ -80,17 +80,6 @@ export class MailTmProvider implements IEmailProvider {
     const verifiedLiveDomains = [
       'westcast-systems.com',
       'emalupe.com',
-      'tempmail-samaksh.com',
-      'samaksh-inbox.net',
-      'samakshemail.org',
-      'quickotp-box.com',
-      'privatemail-fast.xyz',
-      'anonmail-cloud.site',
-      'inbox-drop.live',
-      'dev-mailshield.tech',
-      'ghostmail-pass.app',
-      'turbo-mailbox.email',
-      'smartinbox-pro.space',
     ];
 
     const discovered: string[] = [];

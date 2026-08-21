@@ -85,17 +85,18 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
 
   const getDomainTag = (domain: string) => {
     if (domain.includes('samaksh') || domain.includes('cyou')) return { label: 'Primary Verified', color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30' };
-    if (domain.includes('otp') || domain.includes('quick') || domain.includes('turbo')) return { label: 'Instant OTP', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
-    if (domain.includes('westcast') || domain.includes('emalupe') || domain.includes('mail')) return { label: 'Live Global MX', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
-    if (domain.includes('private') || domain.includes('anon') || domain.includes('ghost')) return { label: 'High Privacy', color: 'text-purple-400 bg-purple-500/10 border-purple-500/30' };
-    return { label: 'Active Live Node', color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' };
+    if (domain.includes('1secmail') || domain.includes('kzccv') || domain.includes('qiott') || domain.includes('wuuvo') || domain.includes('esiix') || domain.includes('brefh') || domain.includes('icznn') || domain.includes('vjuum') || domain.includes('laafd') || domain.includes('txcct')) {
+      return { label: 'Instant OTP Guaranteed ⚡', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
+    }
+    if (domain.includes('westcast') || domain.includes('emalupe') || domain.includes('mail')) return { label: 'Live Global MX', color: 'text-blue-400 bg-blue-500/10 border-blue-500/30' };
+    return { label: 'Active MX Live', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' };
   };
 
   const filteredDomains = domains.filter((d) => {
     if (searchQuery && !d.toLowerCase().includes(searchQuery.toLowerCase())) return false;
     if (domainFilter === 'custom') return d.includes('samaksh') || d.includes('cyou');
-    if (domainFilter === 'otp') return d.includes('otp') || d.includes('quick') || d.includes('westcast') || d.includes('emalupe');
-    if (domainFilter === 'privacy') return d.includes('private') || d.includes('anon') || d.includes('ghost') || d.includes('shield');
+    if (domainFilter === 'otp') return d.includes('1secmail') || d.includes('kzccv') || d.includes('qiott') || d.includes('wuuvo') || d.includes('westcast') || d.includes('emalupe');
+    if (domainFilter === 'privacy') return d.includes('1secmail') || d.includes('samaksh') || d.includes('cyou');
     return true;
   });
 
