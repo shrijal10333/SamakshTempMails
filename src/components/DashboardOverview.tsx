@@ -234,7 +234,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               {history.length || (mailbox ? 1 : 0)}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">
-              Persistent mailbox ledger
+              Saved inboxes history
             </div>
           </div>
           <div className="text-[11px] text-cyan-400 font-semibold flex items-center gap-1">
@@ -321,146 +321,84 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         </div>
       )}
 
-      {/* Bottom Split: Recent Emails & Quick Mailbox Switcher */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Recent Received Emails Preview */}
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col shadow-xl">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Mail className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-bold text-white">Recent Inbox Messages</h3>
-            </div>
-            <button
-              onClick={() => onSelectTab('inbox')}
-              className="text-xs text-cyan-400 hover:underline font-semibold flex items-center gap-1"
-            >
-              <span>View All ({messages.length})</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+      {/* Recent Received Emails Preview */}
+      <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col shadow-xl">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Mail className="w-4 h-4 text-cyan-400" />
+            <h3 className="text-sm font-bold text-white">Recent Inbox Messages</h3>
           </div>
-
-          {messages.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
-              <Inbox className="w-10 h-10 text-slate-700 mb-2" />
-              <div className="text-xs font-semibold text-slate-400">Your active inbox is waiting for incoming mail</div>
-              <p className="text-[11px] text-slate-500 mt-1 max-w-xs">
-                Send an email or confirmation code to <span className="font-mono text-cyan-300">{mailbox?.address}</span> to see it appear in real time!
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2 flex-1">
-              {messages.slice(0, 5).map((msg) => (
-                <div
-                  key={msg.id}
-                  onClick={() => onSelectMessage(msg)}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                    !msg.seen
-                      ? 'bg-slate-950/80 border-cyan-500/40 hover:border-cyan-400'
-                      : 'bg-slate-950/40 border-slate-800/80 hover:border-slate-700'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-white truncate">
-                        {msg.from.name || msg.from.address}
-                      </span>
-                      {!msg.seen && (
-                        <span className="px-1.5 py-0.2 rounded bg-cyan-500 text-slate-950 font-bold text-[9px]">
-                          NEW
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-slate-300 truncate mt-0.5">
-                      {msg.subject || '(No Subject)'}
-                    </div>
-                  </div>
-
-                  {msg.detectedOtp ? (
-                    <button
-                      onClick={(e) => onCopyOtp(msg.detectedOtp!.code, e)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 font-mono font-bold text-xs hover:bg-purple-500 hover:text-white transition-colors shrink-0"
-                    >
-                      {copiedOtp === msg.detectedOtp.code ? 'Copied ✓' : `OTP: ${msg.detectedOtp.code}`}
-                    </button>
-                  ) : (
-                    <span className="text-[10px] text-slate-500 shrink-0">
-                      {new Date(msg.receivedAtTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+          <button
+            onClick={() => onSelectTab('inbox')}
+            className="text-xs text-cyan-400 hover:underline font-semibold flex items-center gap-1"
+          >
+            <span>View All ({messages.length})</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
         </div>
 
-        {/* Quick Mailbox Switcher (Past & Present Emails) */}
-        <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col shadow-xl">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <History className="w-4 h-4 text-cyan-400" />
-              <h3 className="text-sm font-bold text-white">Your Mailboxes Ledger</h3>
-            </div>
-            <button
-              onClick={() => onSelectTab('history')}
-              className="text-xs text-cyan-400 hover:underline font-semibold flex items-center gap-1"
-            >
-              <span>View All ({history.length})</span>
-              <ArrowRight className="w-3 h-3" />
-            </button>
+        {messages.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
+            <Inbox className="w-10 h-10 text-slate-700 mb-2" />
+            <div className="text-xs font-semibold text-slate-400">Your active inbox is waiting for incoming mail</div>
+            <p className="text-[11px] text-slate-500 mt-1 max-w-md">
+              Send an email or confirmation code to <span className="font-mono text-cyan-300">{mailbox?.address}</span> to see it appear in real time!
+            </p>
           </div>
-
-          {history.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
-              <History className="w-10 h-10 text-slate-700 mb-2" />
-              <div className="text-xs font-semibold text-slate-400">No previous mailboxes</div>
-              <p className="text-[11px] text-slate-500 mt-1 max-w-xs">
-                Whenever you generate a new temporary mailbox, it is preserved here so you can easily switch back to it at any time.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2 flex-1">
-              {history.slice(0, 5).map((mb) => {
-                const isActive = mailbox?.address.toLowerCase() === mb.address.toLowerCase();
-
-                return (
-                  <div
-                    key={mb.id}
-                    className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
-                      isActive
-                        ? 'bg-cyan-500/10 border-cyan-500/50'
-                        : 'bg-slate-950/40 border-slate-800/80 hover:bg-slate-900'
-                    }`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-white truncate">
-                          {mb.address}
-                        </span>
-                        {isActive && (
-                          <span className="px-1.5 py-0.5 rounded bg-cyan-500 text-slate-950 font-bold text-[9px]">
-                            ACTIVE
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5">
-                        Created: {new Date(mb.createdAt).toLocaleDateString()}
-                      </div>
-                    </div>
-
-                    {!isActive && onSelectMailbox && (
-                      <button
-                        onClick={() => onSelectMailbox(mb)}
-                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-500/20 text-cyan-300 text-xs font-semibold border border-slate-700 transition-colors shrink-0"
-                      >
-                        Switch
-                      </button>
+        ) : (
+          <div className="space-y-2 flex-1">
+            {messages.slice(0, 8).map((msg) => (
+              <div
+                key={msg.id}
+                onClick={() => onSelectMessage(msg)}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  !msg.seen
+                    ? 'bg-slate-950/80 border-cyan-500/40 hover:border-cyan-400'
+                    : 'bg-slate-950/40 border-slate-800/80 hover:border-slate-700'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-xs text-white truncate">
+                      {msg.from.name || msg.from.address}
+                    </span>
+                    {!msg.seen && (
+                      <span className="px-1.5 py-0.2 rounded bg-cyan-500 text-slate-950 font-bold text-[9px]">
+                        NEW
+                      </span>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  <div className="text-[11px] text-slate-300 truncate mt-0.5">
+                    {msg.subject || '(No Subject)'}
+                  </div>
+                </div>
+
+                {msg.detectedOtp ? (
+                  <button
+                    onClick={(e) => onCopyOtp(msg.detectedOtp!.code, e)}
+                    className="px-3 py-1.5 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 font-mono font-bold text-xs hover:bg-purple-500 hover:text-white transition-colors shrink-0 flex items-center gap-1.5"
+                  >
+                    {copiedOtp === msg.detectedOtp.code ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>OTP: {msg.detectedOtp.code}</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <span className="text-[10px] text-slate-500 shrink-0">
+                    {new Date(msg.receivedAtTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

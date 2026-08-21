@@ -57,7 +57,7 @@ export const EmailHistoryView: React.FC<EmailHistoryViewProps> = ({
         <div>
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             <History className="w-5 h-5 text-cyan-400" />
-            <span>Email History & Mailbox Ledger</span>
+            <span>Email History & Saved Mailboxes</span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
             Complete persistent history of all past and active disposable mailboxes claimed by you.

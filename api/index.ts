@@ -18,16 +18,28 @@ const app = express();
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
+// CORS Middleware
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, x-user-id, x-client-session, x-webhook-secret, x-admin-secret'
+  );
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+  next();
+});
+
 // Global dynamic API middleware: prevent browser/proxy/CDN caching for dynamic routes
-app.use('/api', (req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
   res.setHeader('Surrogate-Control', 'no-store');
 
-  if (req.path.startsWith('/api/')) {
-    tempMailStore.recordRequest();
-  }
+  tempMailStore.recordRequest();
   next();
 });
 
@@ -170,8 +182,11 @@ function parseInboundWebhookPayload(body: any, headers: any): {
   };
 }
 
+// Router to support both /api/... and /... paths seamlessly
+const router = express.Router();
+
 // 1. Health check endpoint
-app.get('/api/health', async (req: Request, res: Response) => {
+router.get('/health', async (req: Request, res: Response) => {
   try {
     const health = await emailProvider.getProviderHealth();
     const storeStats = tempMailStore.getStats();
@@ -200,7 +215,7 @@ app.get('/api/health', async (req: Request, res: Response) => {
 });
 
 // 2. Fetch available domains
-app.get('/api/domains', async (req: Request, res: Response<GetDomainsResponse>) => {
+router.get('/domains', async (req: Request, res: Response<GetDomainsResponse>) => {
   try {
     const domains = await emailProvider.getDomains();
     res.json({
@@ -216,8 +231,8 @@ app.get('/api/domains', async (req: Request, res: Response<GetDomainsResponse>) 
 });
 
 // 3. Create Mailbox endpoint
-app.post(
-  '/api/mailbox',
+router.post(
+  '/mailbox',
   rateLimiter.middleware({
     actionName: 'create-mailbox',
     windowMs: 5 * 60 * 1000,
@@ -251,7 +266,6 @@ app.post(
         ownerId
       );
 
-
       res.json({
         success: true,
         mailbox: {
@@ -275,8 +289,8 @@ app.post(
 );
 
 // 4. Get messages in mailbox
-app.get(
-  '/api/mailbox/:id/messages',
+router.get(
+  '/mailbox/:id/messages',
   rateLimiter.middleware({
     actionName: 'fetch-inbox',
     windowMs: 60 * 1000,
@@ -336,7 +350,7 @@ app.get(
 );
 
 // 5. Get message detail
-app.get('/api/mailbox/:id/messages/:messageId', async (req: Request, res: Response<GetMessageResponse>) => {
+router.get('/mailbox/:id/messages/:messageId', async (req: Request, res: Response<GetMessageResponse>) => {
   try {
     const { id: mailboxId, messageId } = req.params;
     const authHeader = req.headers.authorization;
@@ -365,7 +379,7 @@ app.get('/api/mailbox/:id/messages/:messageId', async (req: Request, res: Respon
 });
 
 // 6. Delete message
-app.delete('/api/mailbox/:id/messages/:messageId', async (req: Request, res: Response) => {
+router.delete('/mailbox/:id/messages/:messageId', async (req: Request, res: Response) => {
   try {
     const { id: mailboxId, messageId } = req.params;
     const authHeader = req.headers.authorization;
@@ -389,7 +403,7 @@ app.delete('/api/mailbox/:id/messages/:messageId', async (req: Request, res: Res
 });
 
 // 7. Secure Inbound Webhook Endpoint for Custom Domain Emails (samakshtempmail.cyou)
-app.post('/api/webhooks/inbound-email', async (req: Request, res: Response) => {
+router.post('/webhooks/inbound-email', async (req: Request, res: Response) => {
   try {
     const expectedSecret = process.env.WEBHOOK_SECRET || 'samaksh-webhook-secret-2026';
     const providedSecret =
@@ -488,7 +502,7 @@ app.post('/api/webhooks/inbound-email', async (req: Request, res: Response) => {
 });
 
 // 8. Protected Admin Dashboard Stats
-app.get('/api/admin/stats', async (req: Request, res: Response) => {
+router.get('/admin/stats', async (req: Request, res: Response) => {
   const providedSecret = req.headers['x-admin-secret'] || req.query.secret;
   const expectedSecret = process.env.ADMIN_SECRET || 'samaksh-tempmail-secret-2026';
 
@@ -542,5 +556,9 @@ app.get('/api/admin/stats', async (req: Request, res: Response) => {
     });
   }
 });
+
+// Mount routes at both /api and root /
+app.use('/api', router);
+app.use('/', router);
 
 export default app;
