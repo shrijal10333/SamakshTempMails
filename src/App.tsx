@@ -397,7 +397,7 @@ function MainApp() {
           const firstNew = newEmails[0];
 
           if (settings.soundEnabled) {
-            playNotificationChime();
+            playNotificationChime(settings.audioTone || 'crystal');
           }
 
           if (firstNew?.detectedOtp) {

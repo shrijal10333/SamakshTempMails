@@ -1,5 +1,6 @@
 import { Check, Info, KeyRound, Mail, X } from 'lucide-react';
-import React, { useEffect } from 'react';
+import React from 'react';
+import { playNotificationSound, SoundTheme } from '../lib/soundEngine.js';
 
 export interface ToastMessage {
   id: string;
@@ -16,41 +17,10 @@ interface NotificationToastProps {
 }
 
 /**
- * Web Audio API synthesizer for clean, subtle incoming email notification bell.
+ * Plays the chosen notification sound (defaults to crystal glass chime).
  */
-export function playNotificationChime() {
-  try {
-    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-    if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-
-    const now = ctx.currentTime;
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(587.33, now); // D5
-    osc1.frequency.exponentialRampToValueAtTime(880, now + 0.15); // A5
-
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(880, now + 0.15);
-    osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.35); // D6
-
-    gain.gain.setValueAtTime(0.15, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc1.start(now);
-    osc1.stop(now + 0.2);
-    osc2.start(now + 0.15);
-    osc2.stop(now + 0.5);
-  } catch (e) {
-    // Audio may be blocked before first user gesture
-  }
+export function playNotificationChime(tone?: string) {
+  playNotificationSound((tone as SoundTheme) || 'crystal');
 }
 
 export const NotificationToast: React.FC<NotificationToastProps> = ({ toasts, onDismiss, onCopyOtp }) => {

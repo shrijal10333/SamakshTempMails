@@ -5,7 +5,9 @@ import {
   Globe,
   Lock,
   Moon,
+  Music,
   Palette,
+  Play,
   RefreshCw,
   Save,
   Shield,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.js';
+import { AVAILABLE_SOUNDS, playNotificationSound } from '../lib/soundEngine.js';
 import { UserSettings } from '../types.js';
 
 interface SettingsViewProps {
@@ -31,11 +34,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const { userProfile, updateProfileData, logout } = useAuth();
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [playingTone, setPlayingTone] = useState<string | null>(null);
 
   const handleToggle = (key: keyof UserSettings, val: any) => {
     onUpdateSettings({ [key]: val });
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 2000);
+  };
+
+  const handleTestSound = (toneId: string) => {
+    setPlayingTone(toneId);
+    playNotificationSound(toneId, 0.4);
+    setTimeout(() => setPlayingTone(null), 800);
   };
 
   return (
@@ -106,6 +116,62 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Sound Tone Selection */}
+        {settings.soundEnabled && (
+          <div className="pt-3 border-t border-slate-800">
+            <label className="block text-xs font-semibold text-slate-300 mb-2 flex items-center justify-between">
+              <span className="flex items-center gap-1.5">
+                <Music className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Notification Sound Style</span>
+              </span>
+              <span className="text-[11px] text-cyan-400 font-normal">Click play to preview</span>
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+              {AVAILABLE_SOUNDS.map((snd) => {
+                const isSelected = (settings.audioTone || 'crystal') === snd.id;
+                const isPlaying = playingTone === snd.id;
+
+                return (
+                  <div
+                    key={snd.id}
+                    onClick={() => handleToggle('audioTone', snd.id)}
+                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-2 ${
+                      isSelected
+                        ? 'bg-cyan-500/15 border-cyan-500/60 shadow-md shadow-cyan-500/10'
+                        : 'bg-slate-950/60 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />}
+                        <span>{snd.name}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 truncate mt-0.5">{snd.description}</div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleTestSound(snd.id);
+                      }}
+                      className={`p-2 rounded-lg text-xs transition-all shrink-0 ${
+                        isPlaying
+                          ? 'bg-cyan-400 text-slate-950 scale-110'
+                          : 'bg-slate-800 text-slate-300 hover:bg-cyan-500/30 hover:text-cyan-200'
+                      }`}
+                      title="Test sound"
+                    >
+                      <Play className={`w-3 h-3 fill-current ${isPlaying ? 'animate-pulse' : ''}`} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 2. Privacy & Leaderboards */}
