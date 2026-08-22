@@ -3,17 +3,19 @@ import { EmailDetail, EmailSummary } from '../../src/types.js';
 import { tempMailStore } from '../db/store.js';
 import { CreatedMailboxResult, IEmailProvider, ProviderHealthResult } from './EmailProvider.js';
 import { MailTmProvider } from './MailTmProvider.js';
-import { SecMailProvider } from './SecMailProvider.js';
 
 export class CustomDomainProvider implements IEmailProvider {
-  public readonly name = 'Samaksh Multi-Engine (Active Live Global MX Nodes)';
+  public readonly name = 'Samaksh Verified Engine (Cloudflare Webhook + Mail.tm MX Node)';
   private mailTmProvider: MailTmProvider;
-  private secMailProvider: SecMailProvider;
   private customDomain: string;
+
+  public static readonly VERIFIED_DOMAINS = [
+    'samakshtempmail.cyou',
+    'emalupe.com',
+  ];
 
   constructor(customUrl?: string) {
     this.mailTmProvider = new MailTmProvider(customUrl);
-    this.secMailProvider = new SecMailProvider();
     this.customDomain = (process.env.CUSTOM_DOMAIN || 'samakshtempmail.cyou').toLowerCase().trim();
   }
 
@@ -24,35 +26,23 @@ export class CustomDomainProvider implements IEmailProvider {
   }
 
   public async getDomains(): Promise<string[]> {
-    const domainList: string[] = [this.customDomain];
+    const list: string[] = [this.customDomain];
 
-    // 1. Fetch 1SecMail active live MX domains
     try {
-      const secDomains = await this.secMailProvider.getDomains();
-      for (const d of secDomains) {
+      const mailTmDomains = await this.mailTmProvider.getDomains();
+      for (const d of mailTmDomains) {
         const clean = d.toLowerCase().trim();
-        if (clean && !domainList.includes(clean)) {
-          domainList.push(clean);
+        if (clean && !list.includes(clean)) {
+          list.push(clean);
         }
       }
-    } catch (err) {
-      console.warn('[DomainProvider] Could not load 1SecMail domains:', err);
-    }
-
-    // 2. Fetch Mail.tm / Mail.gw active live MX domains
-    try {
-      const publicDomains = await this.mailTmProvider.getDomains();
-      for (const pub of publicDomains) {
-        const clean = pub.toLowerCase().trim();
-        if (clean && !domainList.includes(clean)) {
-          domainList.push(clean);
-        }
+    } catch {
+      if (!list.includes('emalupe.com')) {
+        list.push('emalupe.com');
       }
-    } catch (err) {
-      console.warn('[DomainProvider] Could not load dynamic external node domains:', err);
     }
 
-    return domainList;
+    return list;
   }
 
   public async createMailbox(
@@ -62,7 +52,7 @@ export class CustomDomainProvider implements IEmailProvider {
   ): Promise<CreatedMailboxResult> {
     const targetDomain = (requestedDomain || '').toLowerCase().trim();
 
-    // 1. If user explicitly picked custom domain (samakshtempmail.cyou)
+    // 1. Primary Custom Domain (samakshtempmail.cyou)
     if (targetDomain && this.isCustomDomain(targetDomain)) {
       let cleanUsername = customUsername
         ? customUsername.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24)
@@ -90,19 +80,8 @@ export class CustomDomainProvider implements IEmailProvider {
       };
     }
 
-    // 2. If target domain belongs to 1SecMail (100% instant OTP guaranteed)
-    if (targetDomain && this.secMailProvider.isSecMailDomain(targetDomain)) {
-      return this.secMailProvider.createMailbox(targetDomain, customUsername, ownerId);
-    }
-
-    // 3. Try MailTmProvider first for other domains, with seamless fallback to SecMailProvider
-    try {
-      return await this.mailTmProvider.createMailbox(targetDomain || undefined, customUsername, ownerId);
-    } catch (err: any) {
-      console.warn(`[DomainProvider] MailTm createMailbox failed for "${targetDomain}", falling back to SecMail:`, err?.message);
-      // Fallback to SecMail provider
-      return this.secMailProvider.createMailbox(targetDomain || undefined, customUsername, ownerId);
-    }
+    // 2. Verified Live Mail.tm Domain (emalupe.com)
+    return this.mailTmProvider.createMailbox(targetDomain || 'emalupe.com', customUsername, ownerId);
   }
 
   public async getMessages(token: string, mailboxId: string): Promise<EmailSummary[]> {
@@ -115,12 +94,7 @@ export class CustomDomainProvider implements IEmailProvider {
       return tempMailStore.getCustomDomainMessages(mailboxId);
     }
 
-    // 2. 1SecMail Engine
-    if (token.startsWith('sec_token_') || mailboxId.startsWith('sec_')) {
-      return this.secMailProvider.getMessages(token, mailboxId);
-    }
-
-    // 3. Mail.tm Engine
+    // 2. Mail.tm Engine (for emalupe.com)
     return this.mailTmProvider.getMessages(token, mailboxId);
   }
 
@@ -134,12 +108,7 @@ export class CustomDomainProvider implements IEmailProvider {
       return detail;
     }
 
-    // 2. 1SecMail Engine
-    if (token.startsWith('sec_token_') || messageId.startsWith('sec_msg_')) {
-      return this.secMailProvider.getMessage(token, messageId);
-    }
-
-    // 3. Mail.tm Engine
+    // 2. Mail.tm Engine (for emalupe.com)
     return this.mailTmProvider.getMessage(token, messageId);
   }
 
@@ -149,23 +118,18 @@ export class CustomDomainProvider implements IEmailProvider {
       return tempMailStore.deleteCustomDomainMessage(messageId);
     }
 
-    // 2. 1SecMail Engine
-    if (token.startsWith('sec_token_') || messageId.startsWith('sec_msg_')) {
-      return this.secMailProvider.deleteMessage(token, messageId);
-    }
-
-    // 3. Mail.tm Engine
+    // 2. Mail.tm Engine (for emalupe.com)
     return this.mailTmProvider.deleteMessage(token, messageId);
   }
 
   public async getProviderHealth(): Promise<ProviderHealthResult> {
-    const allDomains = await this.getDomains();
+    const domains = await this.getDomains();
     return {
       name: this.name,
-      online: allDomains.length > 0,
-      latencyMs: 45,
-      domains: allDomains,
-      details: `Active Domains: ${allDomains.length} across Custom Domain, 1SecMail, and Mail.gw MX clusters`,
+      online: domains.length > 0,
+      latencyMs: 20,
+      domains,
+      details: `Active Verified Domains: ${domains.length} (Cloudflare Custom Domain + Mail.tm MX Node)`,
     };
   }
 

@@ -233,20 +233,16 @@ async function startServer() {
   app.get('/api/domains', async (req: Request, res: Response<GetDomainsResponse>) => {
     const fallbackDomains = [
       'samakshtempmail.cyou',
-      '1secmail.com',
-      '1secmail.org',
-      '1secmail.net',
-      'kzccv.com',
-      'qiott.com',
-      'wuuvo.com',
-      'esiix.com',
-      'brefh.com',
-      'icznn.com',
-      'vjuum.com',
-      'laafd.com',
-      'txcct.com',
-      'westcast-systems.com',
       'emalupe.com',
+      'getnada.com',
+      'inboxbear.com',
+      'getairmail.com',
+      'dropjar.com',
+      'robot-mail.com',
+      'fivermail.com',
+      'getmule.com',
+      'chapsmail.com',
+      'givmail.com',
     ];
 
     try {
@@ -353,8 +349,12 @@ async function startServer() {
           token = token || storedRecord.token;
         }
 
-        if (!token && (mailboxId.startsWith('sec_') || clientToken.startsWith('sec_token_'))) {
-          token = clientToken || `sec_token_${mailboxId}`;
+        if (!token && (mailboxId.startsWith('nada_') || clientToken.startsWith('nada_token_'))) {
+          const cleanMb = mailboxId.replace('nada_', '');
+          const parts = cleanMb.split('_');
+          const login = parts[0] || 'user';
+          const dom = parts.slice(1).join('.') || 'getnada.com';
+          token = clientToken || `nada_token_${login}_at_${dom}`;
         }
 
         if (!token) {
