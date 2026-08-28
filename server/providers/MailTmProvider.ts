@@ -43,7 +43,7 @@ export class MailTmProvider implements IEmailProvider {
   private static cachedDomains: string[] = [];
   private static lastDomainFetch: number = 0;
 
-  private async fetchWithNode(node: ProviderNode, endpoint: string, options: RequestInit = {}, customTimeoutMs = 3000): Promise<Response> {
+  private async fetchWithNode(node: ProviderNode, endpoint: string, options: RequestInit = {}, customTimeoutMs = 6000): Promise<Response> {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), customTimeoutMs);
 

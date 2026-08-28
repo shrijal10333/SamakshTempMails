@@ -281,6 +281,8 @@ async function startServer() {
 
         const result = await emailProvider.createMailbox(domain, customUsername, ownerId);
 
+        const transferKey = tempMailStore.generateTransferKey();
+
         // Store mailbox metadata securely on server
         tempMailStore.saveMailbox(
           {
@@ -288,6 +290,7 @@ async function startServer() {
             address: result.address,
             domain: result.domain,
             token: result.token,
+            transferKey,
             ownerId,
             createdAt: result.createdAt,
             expiresAt: result.expiresAt,
@@ -297,13 +300,13 @@ async function startServer() {
           ownerId
         );
 
-
         res.json({
           success: true,
           mailbox: {
             id: result.id,
             address: result.address,
             token: result.token,
+            transferKey,
             createdAt: result.createdAt,
             expiresAt: result.expiresAt,
             domain: result.domain,
@@ -315,6 +318,123 @@ async function startServer() {
         res.status(500).json({
           success: false,
           error: err?.message || 'Failed to create disposable mailbox. Please try again.',
+        });
+      }
+    }
+  );
+
+  // 3b. Restore / Add / Transfer Existing Mailbox Endpoint
+  app.post(
+    '/api/mailbox/restore',
+    async (req: Request, res: Response) => {
+      try {
+        const { address, accessKey, token } = req.body || {};
+        const ownerId = (
+          req.headers['x-user-id'] ||
+          req.headers['x-client-session'] ||
+          req.body?.userId ||
+          req.ip ||
+          'guest'
+        ).toString();
+
+        if (!address || typeof address !== 'string') {
+          return res.status(400).json({
+            success: false,
+            error: 'Please provide a valid email address to restore or transfer.',
+          });
+        }
+
+        const restoreResult = tempMailStore.claimOrRestoreMailbox(
+          address,
+          ownerId,
+          accessKey || token
+        );
+
+        if (!restoreResult.success || !restoreResult.mailbox) {
+          return res.status(409).json({
+            success: false,
+            error: restoreResult.error || 'This email address cannot be claimed right now.',
+          });
+        }
+
+        const mb = restoreResult.mailbox;
+        res.json({
+          success: true,
+          message: 'Mailbox successfully added and claimed on this account.',
+          mailbox: {
+            id: mb.id,
+            address: mb.address,
+            token: mb.token,
+            transferKey: mb.transferKey,
+            createdAt: mb.createdAt,
+            expiresAt: mb.expiresAt,
+            domain: mb.domain,
+            username: mb.address.split('@')[0] || 'user',
+          },
+        });
+      } catch (err: any) {
+        console.error('[API] restoreMailbox error:', err?.message || err);
+        res.status(500).json({
+          success: false,
+          error: err?.message || 'Failed to restore mailbox. Please try again.',
+        });
+      }
+    }
+  );
+
+  // 3c. Release / Delete Mailbox Ownership Endpoint (allows transfer to other device)
+  app.post(
+    '/api/mailbox/release',
+    async (req: Request, res: Response) => {
+      try {
+        const { mailboxId, address } = req.body || {};
+        const ownerId = (
+          req.headers['x-user-id'] ||
+          req.headers['x-client-session'] ||
+          req.body?.userId ||
+          req.ip ||
+          'guest'
+        ).toString();
+
+        const target = address || mailboxId;
+        const releaseResult = tempMailStore.releaseAddressClaim(target, ownerId);
+        res.json({
+          success: true,
+          message: releaseResult.message,
+        });
+      } catch (err: any) {
+        console.error('[API] releaseMailbox error:', err?.message || err);
+        res.status(500).json({
+          success: false,
+          error: 'Failed to release mailbox claim.',
+        });
+      }
+    }
+  );
+
+  // 3d. Delete Mailbox by ID endpoint
+  app.delete(
+    '/api/mailbox/:id',
+    async (req: Request, res: Response) => {
+      try {
+        const mailboxId = req.params.id;
+        const ownerId = (
+          req.headers['x-user-id'] ||
+          req.headers['x-client-session'] ||
+          req.ip ||
+          'guest'
+        ).toString();
+
+        tempMailStore.deleteMailbox(mailboxId, ownerId);
+        res.json({
+          success: true,
+          message: 'Mailbox deleted and unlocked for transfer.',
+        });
+      } catch (err: any) {
+        console.error('[API] deleteMailbox error:', err?.message || err);
+        res.status(500).json({
+          success: false,
+          error: 'Failed to delete mailbox.',
         });
       }
     }

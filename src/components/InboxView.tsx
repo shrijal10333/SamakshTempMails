@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Filter,
   Inbox,
+  Key,
   KeyRound,
   Link2,
   Mail,
@@ -54,6 +55,14 @@ export const InboxView: React.FC<InboxViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'unread' | 'otp' | 'attachments'>('all');
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+
+  const handleCopyKey = () => {
+    if (!mailbox?.transferKey) return;
+    navigator.clipboard.writeText(mailbox.transferKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 2000);
+  };
 
   const unreadCount = messages.filter((m) => !m.seen).length;
   const otpCount = messages.filter((m) => m.detectedOtp).length;
@@ -109,13 +118,25 @@ export const InboxView: React.FC<InboxViewProps> = ({
                 {mailbox?.address || 'No active mailbox'}
               </span>
               {mailbox && (
-                <button
-                  onClick={handleCopyEmail}
-                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1 border border-slate-700 transition-colors"
-                >
-                  {copiedEmail ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
-                  <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
-                </button>
+                <>
+                  <button
+                    onClick={handleCopyEmail}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1 border border-slate-700 transition-colors"
+                  >
+                    {copiedEmail ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
+                    <span>{copiedEmail ? 'Copied' : 'Copy'}</span>
+                  </button>
+                  {mailbox.transferKey && (
+                    <button
+                      onClick={handleCopyKey}
+                      title="Copy Secret Transfer Key to add this mailbox on another device"
+                      className="px-2 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-mono text-[11px] font-semibold flex items-center gap-1 border border-amber-500/30 transition-colors"
+                    >
+                      <Key className="w-3 h-3 text-amber-400" />
+                      <span>{copiedKey ? 'Key Copied!' : `Key: ${mailbox.transferKey}`}</span>
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>

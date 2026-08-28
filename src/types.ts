@@ -6,6 +6,7 @@ export interface MailboxInfo {
   id: string;
   address: string;
   token: string;
+  transferKey?: string;
   createdAt: number;
   expiresAt: number | null;
   domain: string;
@@ -148,6 +149,7 @@ export interface MailboxRecord {
   domain: string;
   username: string;
   token: string;
+  transferKey?: string;
   messagesCount: number;
   status: 'active' | 'expired' | 'deleted';
   createdAt: string;

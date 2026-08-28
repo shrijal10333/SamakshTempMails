@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Clock, Copy, Globe, Plus, QrCode, RefreshCw, Sparkles, Trash2, User } from 'lucide-react';
+import { Check, ChevronDown, Clock, Copy, Globe, Key, Plus, QrCode, RefreshCw, Sparkles, Trash2, User } from 'lucide-react';
 import React, { useState } from 'react';
 import { MailboxInfo } from '../types.js';
 
@@ -14,6 +14,7 @@ interface EmailControlCardProps {
   onCopyEmail: () => void;
   isCopied: boolean;
   onCreateNew: (domain?: string, customUsername?: string) => void;
+  onOpenRestoreModal?: () => void;
   onRefresh: () => void;
   onDeleteMailbox: () => void;
   onOpenQr: () => void;
@@ -31,6 +32,7 @@ export const EmailControlCard: React.FC<EmailControlCardProps> = ({
   onCopyEmail,
   isCopied,
   onCreateNew,
+  onOpenRestoreModal,
   onRefresh,
   onDeleteMailbox,
   onOpenQr,
@@ -38,6 +40,14 @@ export const EmailControlCard: React.FC<EmailControlCardProps> = ({
   const [showCustomizer, setShowCustomizer] = useState(false);
   const [selectedDomain, setSelectedDomain] = useState<string>('');
   const [customUsername, setCustomUsername] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState(false);
+
+  const handleCopyKey = () => {
+    if (!mailbox?.transferKey) return;
+    navigator.clipboard.writeText(mailbox.transferKey);
+    setCopiedKey(true);
+    setTimeout(() => setCopiedKey(false), 2000);
+  };
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,12 +167,37 @@ export const EmailControlCard: React.FC<EmailControlCardProps> = ({
               <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${showCustomizer ? 'rotate-180' : ''}`} />
             </button>
 
+            {/* Add / Restore / Transfer Mailbox button */}
+            {onOpenRestoreModal && (
+              <button
+                id="btn-restore-existing-email"
+                onClick={onOpenRestoreModal}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-2 transition-all hover:border-cyan-500/40"
+              >
+                <Key className="w-3.5 h-3.5 text-cyan-400" />
+                <span>Add / Transfer Email</span>
+              </button>
+            )}
+
+            {/* Secret Transfer Key Quick Copy */}
+            {mailbox?.transferKey && (
+              <button
+                id="btn-copy-transfer-key"
+                onClick={handleCopyKey}
+                title="Copy Secret Transfer Key for restoring or moving email"
+                className="px-2.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              >
+                <Key className="w-3.5 h-3.5 text-amber-400" />
+                <span className="font-mono text-[11px]">{copiedKey ? 'Key Copied!' : 'Transfer Key'}</span>
+              </button>
+            )}
+
             {/* Delete / Abandon Mailbox */}
             {mailbox && (
               <button
                 id="btn-delete-mailbox"
                 onClick={onDeleteMailbox}
-                title="Discard current mailbox and reset"
+                title="Discard current mailbox and unlock for transfer"
                 className="p-2 rounded-xl bg-slate-900/60 hover:bg-rose-950/40 border border-slate-800 hover:border-rose-800/50 text-slate-400 hover:text-rose-400 text-xs transition-all"
               >
                 <Trash2 className="w-4 h-4" />

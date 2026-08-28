@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   History,
+  Key,
   Mail,
   Search,
   ShieldCheck,
@@ -17,7 +18,7 @@ interface EmailHistoryViewProps {
   history: MailboxRecord[];
   currentMailbox?: MailboxInfo | null;
   onSelectMailbox: (mailbox: MailboxRecord) => void;
-  onDeleteRecord: (id: string) => void;
+  onDeleteRecord: (id: string, address?: string) => void;
   onClearAllHistory: () => void;
 }
 
@@ -30,6 +31,7 @@ export const EmailHistoryView: React.FC<EmailHistoryViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [showConfirmClear, setShowConfirmClear] = useState(false);
 
   const filtered = history.filter(
@@ -40,6 +42,12 @@ export const EmailHistoryView: React.FC<EmailHistoryViewProps> = ({
     navigator.clipboard.writeText(address);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleCopyKey = (key: string, id: string) => {
+    navigator.clipboard.writeText(key);
+    setCopiedKeyId(id);
+    setTimeout(() => setCopiedKeyId(null), 2000);
   };
 
   const handleExportJson = () => {
@@ -168,10 +176,21 @@ export const EmailHistoryView: React.FC<EmailHistoryViewProps> = ({
                         <Calendar className="w-3 h-3 text-slate-500" />
                         <span>Created: {new Date(item.createdAt).toLocaleString()}</span>
                       </span>
-                      <span className="flex items-center gap-1 text-slate-500">
-                        <Clock className="w-3 h-3" />
-                        <span>Exclusive to you</span>
-                      </span>
+                      {item.transferKey ? (
+                        <button
+                          onClick={() => handleCopyKey(item.transferKey!, item.id + '_key')}
+                          className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 font-mono text-[10px] border border-amber-500/20 transition-colors"
+                          title="Copy Secret Transfer Key"
+                        >
+                          <Key className="w-3 h-3 text-amber-400" />
+                          <span>{copiedKeyId === item.id + '_key' ? 'Copied Key!' : `Key: ${item.transferKey}`}</span>
+                        </button>
+                      ) : (
+                        <span className="flex items-center gap-1 text-slate-500">
+                          <Clock className="w-3 h-3" />
+                          <span>Exclusive to you</span>
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -192,9 +211,9 @@ export const EmailHistoryView: React.FC<EmailHistoryViewProps> = ({
                       </button>
                     )}
                     <button
-                      onClick={() => onDeleteRecord(item.id)}
+                      onClick={() => onDeleteRecord(item.id, item.address)}
                       className="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                      title="Delete from history"
+                      title="Delete & Release for Transfer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

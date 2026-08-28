@@ -33,6 +33,7 @@ import { NotificationToast, playNotificationChime, ToastMessage } from './compon
 import { NotificationsCenter } from './components/NotificationsCenter.js';
 import { ProfileView } from './components/ProfileView.js';
 import { QrCodeModal } from './components/QrCodeModal.js';
+import { RestoreEmailModal } from './components/RestoreEmailModal.js';
 import { SettingsView } from './components/SettingsView.js';
 import { Sidebar } from './components/Sidebar.js';
 
@@ -65,6 +66,7 @@ function MainApp() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('login');
+  const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
   const [showLanding, setShowLanding] = useState(!api.getSavedMailbox() && !currentUser);
 
   // Mailbox State
@@ -475,11 +477,15 @@ function MainApp() {
         previousMessageCountRef.current = fetched.length;
         setMessages(fetched);
       } catch (err: any) {
-        console.error('Fetch messages error:', err);
         if (err?.message === 'SESSION_EXPIRED') {
+          console.warn('[Inbox] Mailbox session expired, generating new address...');
           setInboxError('Mailbox session expired. Re-generating address...');
           handleCreateMailbox();
+        } else if (err?.name === 'TypeError' || String(err?.message).toLowerCase().includes('failed to fetch')) {
+          // Transient network drop or server reload - do not disrupt UI with red banner, silently retry on next interval
+          console.debug('[Inbox] Transient network hiccup during refresh, will retry next tick.');
         } else {
+          console.error('Fetch messages error:', err);
           setInboxError(err?.message || 'Inbox check failed');
         }
       } finally {
@@ -598,19 +604,89 @@ function MainApp() {
     });
   };
 
-  // Delete Mailbox from History
-  const handleDeleteSavedMailbox = async (id: string) => {
+  // Restore / Add Existing Mailbox Handler (Transfer from another account or re-claim)
+  const handleRestoreMailbox = async (address: string, accessKey?: string): Promise<boolean> => {
     try {
-      api.deleteFromHistory(id);
+      const restored = await api.restoreMailbox({
+        address,
+        accessKey,
+        userId: currentUser?.uid,
+      });
+
+      setCurrentMailbox(restored);
+      api.saveMailbox(restored);
+      setMessages([]);
+      previousMessageCountRef.current = 0;
+
+      // If user is authenticated, sync to Firestore
       if (currentUser) {
-        await deleteDoc(doc(db, 'mailboxes', id));
+        const mailboxDocId = `mb_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        await setDoc(doc(db, 'mailboxes', mailboxDocId), {
+          userId: currentUser.uid,
+          address: restored.address,
+          domain: restored.domain || restored.address.split('@')[1] || '',
+          username: restored.username || restored.address.split('@')[0] || '',
+          token: restored.token,
+          transferKey: restored.transferKey || null,
+          messagesCount: 0,
+          status: 'active',
+          createdAt: new Date().toISOString(),
+          expiresAt: restored.expiresAt || null,
+        });
+
+        await awardXpAndCoins(10, 5, `Restored mailbox ${restored.address}`);
+      } else {
+        refreshLocalHistory();
+      }
+
+      addToast({
+        type: 'info',
+        title: 'Mailbox Claimed & Restored',
+        description: `Now active: ${restored.address}`,
+      });
+
+      setActiveTab('inbox');
+      return true;
+    } catch (err: any) {
+      console.error('Failed to restore mailbox:', err);
+      throw err;
+    }
+  };
+
+  // Delete & Release Mailbox (allows transfer to another device / account)
+  const handleDeleteSavedMailbox = async (id: string, address?: string) => {
+    try {
+      // 1. Release claim on server so it can be claimed/transferred elsewhere
+      const targetIdentifier = address || id;
+      await api.releaseMailbox(targetIdentifier, currentUser?.uid);
+
+      // 2. Remove locally
+      api.deleteFromHistory(id);
+      if (address) {
+        api.deleteFromHistory(address);
+      }
+
+      // 3. Remove from Firestore if authenticated
+      if (currentUser) {
+        await deleteDoc(doc(db, 'mailboxes', id)).catch(() => {});
       } else {
         setUserMailboxes(api.getHistory());
       }
+
+      // 4. If this was the current active mailbox, switch or create a fresh one
+      if (currentMailbox && (currentMailbox.id === id || currentMailbox.address === id || currentMailbox.address === address)) {
+        const remaining = api.getHistory();
+        if (remaining.length > 0) {
+          handleSelectSavedMailbox(remaining[0]);
+        } else {
+          handleCreateMailbox();
+        }
+      }
+
       addToast({
         type: 'info',
-        title: 'Mailbox Log Removed',
-        description: 'Entry removed from your records',
+        title: 'Mailbox Released & Removed',
+        description: `Unlocked for transfer to any other account/device`,
       });
     } catch (err: any) {
       console.error('Failed to delete mailbox doc:', err);
@@ -801,6 +877,7 @@ function MainApp() {
                   isLoadingDomains={isLoadingDomains}
                   isCreating={isCreatingMailbox}
                   onGenerate={handleCreateMailbox}
+                  onOpenRestoreModal={() => setIsRestoreModalOpen(true)}
                   onSuccessNavigateInbox={() => setActiveTab('inbox')}
                   onReloadDomains={loadDomains}
                 />
@@ -835,6 +912,7 @@ function MainApp() {
                   activeAddress={currentMailbox?.address || ''}
                   onSelectMailbox={handleSelectSavedMailbox}
                   onDeleteMailbox={handleDeleteSavedMailbox}
+                  onOpenRestoreModal={() => setIsRestoreModalOpen(true)}
                   onCreateNew={() => setActiveTab('create-email')}
                   onOpenInbox={() => setActiveTab('inbox')}
                   onOpenGenerator={() => setActiveTab('create-email')}
@@ -928,6 +1006,12 @@ function MainApp() {
             onClose={() => setIsQrOpen(false)}
           />
         )}
+
+        <RestoreEmailModal
+          isOpen={isRestoreModalOpen}
+          onClose={() => setIsRestoreModalOpen(false)}
+          onRestore={handleRestoreMailbox}
+        />
 
         <NotificationToast
           toasts={toasts}

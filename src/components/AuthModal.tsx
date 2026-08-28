@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Check, Eye, EyeOff, Lock, Mail, Shield, Sparkles, User, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowRight, Check, Copy, ExternalLink, Eye, EyeOff, Lock, Mail, Shield, Sparkles, User, X } from 'lucide-react';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext.js';
 
@@ -22,11 +22,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const [unauthorizedDomainError, setUnauthorizedDomainError] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
+
   if (!isOpen) return null;
+
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  const handleCopyCurrentDomain = () => {
+    if (!currentHost) return;
+    navigator.clipboard.writeText(currentHost);
+    setCopiedDomain(true);
+    setTimeout(() => setCopiedDomain(false), 2500);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setUnauthorizedDomainError(null);
     setSuccessMsg(null);
     setLoading(true);
 
@@ -52,15 +65,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
       }
     } catch (err: any) {
       console.error('Auth error:', err);
-      let msg = err?.message || 'Authentication failed.';
-      if (msg.includes('user-not-found') || msg.includes('wrong-password') || msg.includes('invalid-credential')) {
-        msg = 'Invalid email or password.';
-      } else if (msg.includes('email-already-in-use')) {
-        msg = 'An account with this email already exists.';
-      } else if (msg.includes('weak-password')) {
-        msg = 'Password should be at least 6 characters.';
+      const rawMsg = err?.message || 'Authentication failed.';
+      if (rawMsg.includes('unauthorized-domain') || err?.code === 'auth/unauthorized-domain') {
+        setUnauthorizedDomainError(currentHost);
+        setError(null);
+      } else if (rawMsg.includes('user-not-found') || rawMsg.includes('wrong-password') || rawMsg.includes('invalid-credential')) {
+        setError('Invalid email or password.');
+      } else if (rawMsg.includes('email-already-in-use')) {
+        setError('An account with this email already exists.');
+      } else if (rawMsg.includes('weak-password')) {
+        setError('Password should be at least 6 characters.');
+      } else {
+        setError(rawMsg);
       }
-      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -68,14 +85,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    setUnauthorizedDomainError(null);
     setLoading(true);
     try {
       await loginWithGoogle();
       onClose();
     } catch (err: any) {
       console.error('Google sign in error:', err);
-      if (!err.message?.includes('closed-by-user')) {
-        setError(err.message || 'Google sign-in failed.');
+      const rawMsg = err?.message || '';
+      if (rawMsg.includes('unauthorized-domain') || err?.code === 'auth/unauthorized-domain') {
+        setUnauthorizedDomainError(currentHost);
+        setError(null);
+      } else if (!rawMsg.includes('closed-by-user')) {
+        setError(rawMsg || 'Google sign-in failed.');
       }
     } finally {
       setLoading(false);
@@ -154,6 +176,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
         )}
 
         {/* Error / Success Notices */}
+        {unauthorizedDomainError && (
+          <div className="mb-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs space-y-2.5">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-bold text-amber-300">Domain Not Authorized in Firebase</div>
+                <div className="text-[11px] text-amber-200/80 mt-0.5">
+                  Firebase requires adding this domain to <strong className="text-white">Authorized Domains</strong> to allow Google Login.
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-950/80 border border-amber-500/20">
+              <span className="font-mono text-[11px] text-amber-300 truncate select-all">{unauthorizedDomainError}</span>
+              <button
+                type="button"
+                onClick={handleCopyCurrentDomain}
+                className="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-semibold text-[10px] transition-colors"
+              >
+                {copiedDomain ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedDomain ? 'Copied!' : 'Copy Domain'}</span>
+              </button>
+            </div>
+
+            <div className="text-[10px] text-slate-300 space-y-1 bg-slate-900/60 p-2 rounded-lg border border-slate-800">
+              <div className="font-semibold text-slate-200">How to fix in 10 seconds:</div>
+              <div>1. Open <a href="https://console.firebase.google.com/project/mindful-origin-460518-h9/authentication/settings" target="_blank" rel="noreferrer" className="text-cyan-400 underline inline-flex items-center gap-0.5">Firebase Auth Settings <ExternalLink className="w-2.5 h-2.5" /></a></div>
+              <div>2. Under <strong className="text-white">Authorized domains</strong>, click <strong className="text-white">Add domain</strong>.</div>
+              <div>3. Paste <span className="font-mono text-cyan-300">{unauthorizedDomainError}</span> & click Save.</div>
+            </div>
+
+            <div className="text-[11px] text-cyan-300 pt-1 border-t border-amber-500/20 flex items-center justify-between">
+              <span>💡 You can also use Email / Password below without adding the domain!</span>
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />

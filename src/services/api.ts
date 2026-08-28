@@ -40,6 +40,7 @@ export const api = {
           domain: mailbox.domain,
           username: mailbox.username,
           token: mailbox.token,
+          transferKey: mailbox.transferKey,
           messagesCount: 0,
           status: 'active',
           createdAt: new Date(mailbox.createdAt || Date.now()).toISOString(),
@@ -159,36 +160,69 @@ export const api = {
   },
 
   async getMessages(mailbox: MailboxInfo): Promise<EmailSummary[]> {
-    const clientSession = getOrCreateClientSession();
-    const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages`, {
-      headers: {
-        Authorization: `Bearer ${mailbox.token}`,
-        'x-client-session': clientSession,
-      },
-    });
-
-    const data: GetMessagesResponse = await res.json();
-    if (!res.ok || !data.success || !data.messages) {
-      if (res.status === 401) {
-        throw new Error('SESSION_EXPIRED');
-      }
-      throw new Error(data.error || 'Failed to fetch messages');
+    if (!mailbox || !mailbox.id) {
+      return [];
     }
 
-    return data.messages;
+    const clientSession = getOrCreateClientSession();
+    try {
+      const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages`, {
+        headers: {
+          Authorization: `Bearer ${mailbox.token || ''}`,
+          'x-client-session': clientSession,
+        },
+      });
+
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 404) {
+          throw new Error('SESSION_EXPIRED');
+        }
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Failed to fetch messages (${res.status})`);
+      }
+
+      const data: GetMessagesResponse = await res.json().catch(() => ({ success: false }));
+      if (!data.success || !Array.isArray(data.messages)) {
+        if (data.error?.includes('expired') || data.error?.includes('authorization')) {
+          throw new Error('SESSION_EXPIRED');
+        }
+        throw new Error(data.error || 'Failed to fetch messages');
+      }
+
+      return data.messages;
+    } catch (err: any) {
+      if (err?.message === 'SESSION_EXPIRED') {
+        throw err;
+      }
+      // If it's a network error (e.g. offline, server restart), gracefully log and return empty list instead of crashing
+      if (err?.name === 'TypeError' && String(err?.message).toLowerCase().includes('fetch')) {
+        console.debug('[API] Transient network fetch drop, will retry:', err.message);
+        return [];
+      }
+      throw err;
+    }
   },
 
   async getMessage(mailbox: MailboxInfo, messageId: string): Promise<EmailDetail> {
+    if (!mailbox || !mailbox.id || !messageId) {
+      throw new Error('Invalid mailbox or message request');
+    }
+
     const clientSession = getOrCreateClientSession();
     const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages/${encodeURIComponent(messageId)}`, {
       headers: {
-        Authorization: `Bearer ${mailbox.token}`,
+        Authorization: `Bearer ${mailbox.token || ''}`,
         'x-client-session': clientSession,
       },
     });
 
-    const data: GetMessageResponse = await res.json();
-    if (!res.ok || !data.success || !data.message) {
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Failed to fetch email detail (${res.status})`);
+    }
+
+    const data: GetMessageResponse = await res.json().catch(() => ({ success: false }));
+    if (!data.success || !data.message) {
       throw new Error(data.error || 'Failed to fetch email detail');
     }
 
@@ -196,15 +230,76 @@ export const api = {
   },
 
   async deleteMessage(mailbox: MailboxInfo, messageId: string): Promise<boolean> {
-    const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages/${encodeURIComponent(messageId)}`, {
-      method: 'DELETE',
-      headers: {
-        Authorization: `Bearer ${mailbox.token}`,
-      },
+    if (!mailbox || !mailbox.id || !messageId) {
+      return false;
+    }
+
+    try {
+      const res = await fetch(`/api/mailbox/${encodeURIComponent(mailbox.id)}/messages/${encodeURIComponent(messageId)}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${mailbox.token || ''}`,
+        },
+      });
+
+      const data = await res.json().catch(() => ({ success: false }));
+      return Boolean(data.success);
+    } catch {
+      return false;
+    }
+  },
+
+  async restoreMailbox(options: { address: string; accessKey?: string; userId?: string }): Promise<MailboxInfo> {
+    const clientSession = getOrCreateClientSession();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-client-session': clientSession,
+    };
+    if (options?.userId) {
+      headers['x-user-id'] = options.userId;
+    }
+
+    const res = await fetch('/api/mailbox/restore', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        address: options.address.trim(),
+        accessKey: options.accessKey?.trim() || undefined,
+        userId: options.userId,
+      }),
     });
 
-    const data = await res.json().catch(() => ({ success: false }));
-    return Boolean(data.success);
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.mailbox) {
+      throw new Error(data.error || 'Failed to restore or transfer this email address.');
+    }
+
+    this.saveMailbox(data.mailbox);
+    return data.mailbox;
+  },
+
+  async releaseMailbox(mailboxIdOrAddress: string, userId?: string): Promise<{ success: boolean; message: string }> {
+    const clientSession = getOrCreateClientSession();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-client-session': clientSession,
+    };
+    if (userId) {
+      headers['x-user-id'] = userId;
+    }
+
+    const res = await fetch('/api/mailbox/release', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        address: mailboxIdOrAddress.includes('@') ? mailboxIdOrAddress : undefined,
+        mailboxId: !mailboxIdOrAddress.includes('@') ? mailboxIdOrAddress : undefined,
+        userId,
+      }),
+    });
+
+    const data = await res.json().catch(() => ({ success: false, message: 'Release failed' }));
+    return data;
   },
 
   async getAdminStats(secret?: string): Promise<AdminStats> {

@@ -6,6 +6,7 @@ export interface StoredMailboxRecord {
   address: string;
   domain: string;
   token: string;
+  transferKey?: string;
   ownerId?: string;
   createdAt: number;
   expiresAt: number | null;
@@ -19,6 +20,8 @@ interface ClaimedAddressEntry {
   mailboxId: string;
   claimedAt: number;
   token: string;
+  transferKey: string;
+  isReleased?: boolean;
 }
 
 class TempMailStore {
@@ -54,13 +57,13 @@ class TempMailStore {
   }
 
   /**
-   * Checks if an email address is already claimed by a DIFFERENT user.
+   * Checks if an email address is already claimed and actively locked by a DIFFERENT user.
    */
   public isAddressClaimedByOther(address: string, ownerId?: string): boolean {
     if (!address) return false;
     const clean = address.trim().toLowerCase();
     const claim = this.claimedAddresses.get(clean);
-    if (!claim) return false;
+    if (!claim || claim.isReleased) return false;
     // If ownerId provided and matches the claim, it's allowed for the original owner
     if (ownerId && claim.ownerId === ownerId) {
       return false;
@@ -75,9 +78,20 @@ class TempMailStore {
     return this.claimedAddresses.get(address.trim().toLowerCase());
   }
 
+  /**
+   * Generates a readable 12-char transfer key (e.g. SEC-XXXX-XXXX)
+   */
+  public generateTransferKey(): string {
+    const raw = crypto.randomBytes(6).toString('hex').toUpperCase();
+    return `KEY-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+  }
+
   public saveMailbox(mailbox: StoredMailboxRecord, ownerId?: string) {
     if (ownerId) {
       mailbox.ownerId = ownerId;
+    }
+    if (!mailbox.transferKey) {
+      mailbox.transferKey = this.generateTransferKey();
     }
     const cleanAddr = mailbox.address.toLowerCase().trim();
     this.mailboxes.set(mailbox.id, mailbox);
@@ -92,9 +106,108 @@ class TempMailStore {
       mailboxId: mailbox.id,
       claimedAt: mailbox.createdAt || Date.now(),
       token: mailbox.token,
+      transferKey: mailbox.transferKey,
+      isReleased: false,
     });
 
     this.totalCreatedCount++;
+  }
+
+  /**
+   * Releases an email address claim so it can be added / transferred to another device or account.
+   */
+  public releaseAddressClaim(addressOrId: string, requesterOwnerId?: string): { success: boolean; address?: string; message: string } {
+    if (!addressOrId) {
+      return { success: false, message: 'Invalid address or mailbox ID' };
+    }
+
+    let targetAddress = '';
+    let record: StoredMailboxRecord | undefined;
+
+    if (addressOrId.includes('@')) {
+      targetAddress = addressOrId.toLowerCase().trim();
+      record = this.findMailboxByAddress(targetAddress);
+    } else {
+      record = this.getMailbox(addressOrId);
+      if (record) {
+        targetAddress = record.address.toLowerCase().trim();
+      }
+    }
+
+    if (record) {
+      this.mailboxes.delete(record.id);
+      this.mailboxes.delete(`addr_${record.address.toLowerCase()}`);
+    }
+
+    if (targetAddress) {
+      const claim = this.claimedAddresses.get(targetAddress);
+      if (claim) {
+        claim.isReleased = true;
+        // Also remove so it can be cleanly re-claimed
+        this.claimedAddresses.delete(targetAddress);
+      }
+      return {
+        success: true,
+        address: targetAddress,
+        message: `Email ${targetAddress} released successfully. It is now unlocked and can be transferred/added to any other account or device.`,
+      };
+    }
+
+    return { success: true, message: 'Mailbox removed and unlocked for transfer.' };
+  }
+
+  /**
+   * Restores / Transfers an existing email address to a new owner or device.
+   * If the address is still claimed by another user and not yet released/deleted, this will reject with a transfer notice.
+   */
+  public claimOrRestoreMailbox(
+    address: string,
+    newOwnerId: string,
+    providedKey?: string
+  ): { success: boolean; mailbox?: StoredMailboxRecord; error?: string } {
+    if (!address || !address.includes('@')) {
+      return { success: false, error: 'Please enter a valid email address with domain (e.g. yourname@samakshtempmail.cyou)' };
+    }
+
+    const cleanAddr = address.toLowerCase().trim();
+    const claim = this.claimedAddresses.get(cleanAddr);
+
+    // If claimed by another user and NOT released:
+    if (claim && !claim.isReleased && claim.ownerId !== newOwnerId) {
+      // If a valid matching transfer key is provided, allow immediate authorized transfer!
+      const keyMatches = providedKey && (
+        providedKey.trim() === claim.transferKey ||
+        providedKey.trim() === claim.token ||
+        providedKey.replace(/[^A-Za-z0-9]/g, '').toUpperCase() === claim.transferKey.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+      );
+
+      if (!keyMatches) {
+        return {
+          success: false,
+          error: `⚠️ This email is currently active on another device/account. To transfer it: 1) Delete/Release it from the original account first, OR 2) Enter the correct Secret Transfer Key.`,
+        };
+      }
+    }
+
+    // Address is either un-claimed, released, matching key, or belonging to the same owner!
+    let existingRecord = this.findMailboxByAddress(cleanAddr);
+    if (!existingRecord) {
+      existingRecord = this.getOrCreateMailboxByAddress(cleanAddr);
+    }
+
+    // Transfer ownership to newOwnerId
+    existingRecord.ownerId = newOwnerId;
+    existingRecord.lastActive = Date.now();
+    if (!existingRecord.transferKey) {
+      existingRecord.transferKey = claim?.transferKey || this.generateTransferKey();
+    }
+
+    this.saveMailbox(existingRecord, newOwnerId);
+
+    return {
+      success: true,
+      mailbox: existingRecord,
+    };
   }
 
 
@@ -322,7 +435,11 @@ class TempMailStore {
     }
   }
 
-  public deleteMailbox(id: string) {
+  public deleteMailbox(id: string, ownerId?: string) {
+    const record = this.getMailbox(id);
+    if (record) {
+      this.releaseAddressClaim(record.address, ownerId);
+    }
     this.mailboxes.delete(id);
     this.customDomainMessages.delete(id);
   }

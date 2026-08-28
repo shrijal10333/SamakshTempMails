@@ -4,6 +4,7 @@ import {
   Copy,
   Filter,
   Globe,
+  Key,
   Layers,
   Mail,
   Plus,
@@ -23,6 +24,7 @@ interface EmailGeneratorViewProps {
   isLoadingDomains: boolean;
   isCreating?: boolean;
   onGenerate: (customUsername?: string, domain?: string) => Promise<MailboxInfo | null>;
+  onOpenRestoreModal?: () => void;
   onSuccessNavigateInbox?: () => void;
   onReloadDomains?: () => void;
 }
@@ -32,6 +34,7 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
   isLoadingDomains,
   isCreating = false,
   onGenerate,
+  onOpenRestoreModal,
   onSuccessNavigateInbox,
   onReloadDomains,
 }) => {
@@ -115,6 +118,17 @@ export const EmailGeneratorView: React.FC<EmailGeneratorViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {onOpenRestoreModal && (
+            <button
+              type="button"
+              onClick={onOpenRestoreModal}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold transition-all flex items-center gap-1.5 hover:border-cyan-500/40"
+            >
+              <Key className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Add Existing / Transfer</span>
+            </button>
+          )}
+
           <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center gap-1.5 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>{domains.length} Live Domains Active</span>
